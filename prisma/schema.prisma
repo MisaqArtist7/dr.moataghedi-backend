@@ -177,35 +177,49 @@ enum ConsultationStatus {
   @@map("consultation_status_enum")
 }
 
+enum PhotoAngle {
+  FRONT
+  RIGHT_PROFILE
+  LEFT_PROFILE
+  BOTTOM
+  OTHER
+
+  @@map("photo_angle_enum")
+}
+
 model ConsultationRequest {
-  id            String                   @id @default(uuid()) @db.Uuid
+  id                 String                   @id @default(uuid()) @db.Uuid
   /// Short human-readable code sent via SMS for tracking
-  trackingCode  String                   @unique @map("tracking_code") @db.VarChar(20)
+  trackingCode       String                   @unique @map("tracking_code") @db.VarChar(20)
 
-  userId        String?                  @map("user_id") @db.Uuid
-  user          User?                    @relation("PatientConsultations", fields: [userId], references: [id], onDelete: SetNull)
+  userId             String?                  @map("user_id") @db.Uuid
+  user               User?                    @relation("PatientConsultations", fields: [userId], references: [id], onDelete: SetNull)
 
-  fullName      String                   @map("full_name") @db.VarChar(150)
-  phone         String                   @db.VarChar(15)
-  type          ConsultationType         @default(IN_PERSON)
-  noseType      NoseType?                @map("nose_type")
+  fullName           String                   @map("full_name") @db.VarChar(150)
+  phone              String                   @db.VarChar(15)
+  age                Int?
+  city               String?                  @db.VarChar(100)
+  type               ConsultationType         @default(IN_PERSON)
+  noseType           NoseType?                @map("nose_type")
+  hasPreviousSurgery Boolean                  @default(false) @map("has_previous_surgery")
+  hasBreathingIssue  Boolean                  @default(false) @map("has_breathing_issue")
   /// Preferred date/time requested by the patient
-  preferredDate DateTime?                @map("preferred_date") @db.Timestamptz(6)
+  preferredDate      DateTime?                @map("preferred_date") @db.Timestamptz(6)
   /// Confirmed appointment date/time set by clinic staff
-  scheduledAt   DateTime?                @map("scheduled_at") @db.Timestamptz(6)
-  patientNote   String?                  @map("patient_note") @db.Text
+  scheduledAt        DateTime?                @map("scheduled_at") @db.Timestamptz(6)
+  patientNote        String?                  @map("patient_note") @db.Text
   /// Internal note visible only to super admin and secretary
-  staffNote     String?                  @map("staff_note") @db.Text
-  status        ConsultationStatus       @default(PENDING)
+  staffNote          String?                  @map("staff_note") @db.Text
+  status             ConsultationStatus       @default(PENDING)
 
-  handledById   String?                  @map("handled_by_id") @db.Uuid
-  handledBy     User?                    @relation("HandledConsultations", fields: [handledById], references: [id], onDelete: SetNull)
+  handledById        String?                  @map("handled_by_id") @db.Uuid
+  handledBy          User?                    @relation("HandledConsultations", fields: [handledById], references: [id], onDelete: SetNull)
 
-  attachments   ConsultationAttachment[]
+  attachments        ConsultationAttachment[]
 
-  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt     DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?                @map("deleted_at") @db.Timestamptz(6)
 
   @@index([status, createdAt])
   @@index([phone])
@@ -219,6 +233,7 @@ model ConsultationAttachment {
   consultationId String              @map("consultation_id") @db.Uuid
   consultation   ConsultationRequest @relation(fields: [consultationId], references: [id], onDelete: Cascade)
   fileUrl        String              @map("file_url") @db.VarChar(500)
+  angle          PhotoAngle          @default(OTHER)
   label          String?             @db.VarChar(100)
   createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
 
