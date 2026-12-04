@@ -23,7 +23,8 @@ export interface RequestMetadata {
 
 @Injectable()
 export class AuthService {
-  private readonly secret: string;
+  private readonly accessSecret: string;
+  private readonly refreshSecret: string;
   private readonly otpTtlMinutes: number;
   private readonly refreshTtlDays: number;
   private readonly isTestSms: boolean;
@@ -35,9 +36,10 @@ export class AuthService {
     private readonly smsService: SmsService,
     config: ConfigService,
   ) {
-    this.secret = config.get<string>(
-      'JWT_ACCESS_SECRET',
-      'dev-access-secret-change-in-production-32bytes-min',
+    this.accessSecret = config.getOrThrow<string>('JWT_ACCESS_SECRET');
+    this.refreshSecret = config.get<string>(
+      'JWT_REFRESH_SECRET',
+      this.accessSecret,
     );
     this.otpTtlMinutes = Number(config.get<string>('OTP_TTL_MINUTES', '2'));
     this.refreshTtlDays = Number(
@@ -168,7 +170,7 @@ export class AuthService {
   }
 
   async refresh(refreshToken: string, meta: RequestMetadata = {}) {
-    const tokenHash = this.hashValue(refreshToken);
+    const tokenHash = this.hashValue(refreshToken, this.refreshSecret);
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
       include: { user: true },
@@ -197,7 +199,7 @@ export class AuthService {
   }
 
   async logout(refreshToken: string): Promise<{ loggedOut: boolean }> {
-    const tokenHash = this.hashValue(refreshToken);
+    const tokenHash = this.hashValue(refreshToken, this.refreshSecret);
     await this.prisma.refreshToken.updateMany({
       where: { tokenHash, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -220,7 +222,7 @@ export class AuthService {
     await this.prisma.refreshToken.create({
       data: {
         userId: user.id,
-        tokenHash: this.hashValue(rawRefreshToken),
+        tokenHash: this.hashValue(rawRefreshToken, this.refreshSecret),
         userAgent: meta.userAgent,
         ipAddress: meta.ipAddress,
         expiresAt,
@@ -233,8 +235,8 @@ export class AuthService {
     };
   }
 
-  private hashValue(value: string): string {
-    return createHmac('sha256', this.secret).update(value).digest('hex');
+  private hashValue(value: string, secret = this.accessSecret): string {
+    return createHmac('sha256', secret).update(value).digest('hex');
   }
 
   private safeCompare(a: string, b: string): boolean {

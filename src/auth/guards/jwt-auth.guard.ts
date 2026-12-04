@@ -11,6 +11,9 @@ import type { User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 
+export const ACCESS_TOKEN_COOKIE = 'access_token';
+export const REFRESH_TOKEN_COOKIE = 'refresh_token';
+
 export interface JwtPayload {
   sub: string;
   phone: string;
@@ -38,7 +41,7 @@ export class JwtAuthGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: User }>();
-    const token = this.extractBearerToken(request);
+    const token = this.extractToken(request);
 
     if (!token) {
       if (isPublic) {
@@ -77,7 +80,13 @@ export class JwtAuthGuard implements CanActivate {
     }
   }
 
-  private extractBearerToken(request: Request): string | undefined {
+  private extractToken(request: Request): string | undefined {
+    const cookies = request.cookies as Record<string, unknown> | undefined;
+    const cookieToken = cookies?.[ACCESS_TOKEN_COOKIE];
+    if (typeof cookieToken === 'string' && cookieToken.length > 0) {
+      return cookieToken;
+    }
+
     const authHeader = request.headers.authorization;
     if (!authHeader) {
       return undefined;

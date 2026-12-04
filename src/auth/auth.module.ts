@@ -11,10 +11,7 @@ import { RolesGuard } from './guards/roles.guard.js';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>(
-          'JWT_ACCESS_SECRET',
-          'dev-access-secret-change-in-production-32bytes-min',
-        ),
+        secret: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         signOptions: {
           expiresIn: config.get<string>('JWT_ACCESS_EXPIRES_IN', '15m') as
             | `${number}m`
