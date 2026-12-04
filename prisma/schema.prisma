@@ -1,0 +1,44 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  /// دسترسی کامل به کل سیستم و تنظیمات
+  SUPER_ADMIN
+  /// دسترسی محدود به پنل مدیریت برای کارهای مشخص (مثل منشی)
+  SECRETARY
+  /// کاربر عادی سایت (بیمار / مراجعه‌کننده)
+  USER
+
+  @@map("user_role_enum")
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  /// شماره موبایل (شناسه اصلی ورود با OTP)
+  phone           String    @unique @db.VarChar(15)
+  /// هش رمز عبور (اختیاری؛ مناسب ورود پنل ادمین/منشی)
+  passwordHash    String?   @map("password_hash") @db.VarChar(255)
+  role            UserRole  @default(USER)
+  firstName       String?   @map("first_name") @db.VarChar(100)
+  lastName        String?   @map("last_name") @db.VarChar(100)
+  /// کد ملی (اختیاری، در صورت ثبت یکتا)
+  nationalCode    String?   @unique @map("national_code") @db.VarChar(10)
+  email           String?   @unique @db.VarChar(255)
+  isPhoneVerified Boolean   @default(false) @map("is_phone_verified")
+  isActive        Boolean   @default(true) @map("is_active")
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// حذف نرم برای حفظ تاریخچه نوبت‌ها و سوابق
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@index([role])
+  @@map("users")
+}
