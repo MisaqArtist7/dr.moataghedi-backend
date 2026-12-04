@@ -82,11 +82,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
       exception instanceof Error ? exception.stack : String(exception),
     );
 
+    const isDev = process.env.NODE_ENV === 'development';
+    const devDetail =
+      exception instanceof Error ? exception.message : String(exception);
+
     const payload: ApiErrorResponse = {
       success: false,
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: 'Internal server error',
+      message: isDev ? devDetail : 'Internal server error',
       error: 'Internal Server Error',
+      ...(isDev ? { errors: [devDetail] } : {}),
       data: null,
       timestamp,
       path,
