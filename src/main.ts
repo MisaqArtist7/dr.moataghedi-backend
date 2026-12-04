@@ -34,7 +34,7 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.setGlobalPrefix('api', { exclude: [''] });
+  app.setGlobalPrefix('api/v1', { exclude: [''] });
 
   // Enables graceful shutdown on SIGINT / SIGTERM:
   // stops accepting new requests, finishes in-flight ones, then closes DB pools.
@@ -43,7 +43,7 @@ async function bootstrap() {
   const port = Number(config.get<string>('PORT', '4000'));
   await app.listen(port);
 
-  logger.log(`API running on http://localhost:${port}/api`);
+  logger.log(`API running on http://localhost:${port}/api/v1`);
   logger.log(`Allowed CORS origins: ${corsOrigins.join(', ')}`);
 }
 await bootstrap();

@@ -148,7 +148,7 @@ export class AuthController {
     });
     res.cookie(REFRESH_TOKEN_COOKIE, refreshToken, {
       ...base,
-      path: '/api/auth',
+      path: '/api/v1/auth',
       maxAge: this.refreshMaxAgeMs,
     });
   }
@@ -156,6 +156,6 @@ export class AuthController {
   private clearAuthCookies(res: Response): void {
     const base = this.baseCookieOptions();
     res.clearCookie(ACCESS_TOKEN_COOKIE, { ...base, path: '/' });
-    res.clearCookie(REFRESH_TOKEN_COOKIE, { ...base, path: '/api/auth' });
+    res.clearCookie(REFRESH_TOKEN_COOKIE, { ...base, path: '/api/v1/auth' });
   }
 }
