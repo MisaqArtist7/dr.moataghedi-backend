@@ -1,9 +1,17 @@
 import { defineConfig, env } from 'prisma/config';
 
-try {
-  process.loadEnvFile();
-} catch {
-  // .env file is optional when env vars are injected by the runtime
+const envFiles =
+  process.env.NODE_ENV === 'production'
+    ? ['.env.production', '.env']
+    : ['.env.local', '.env'];
+
+for (const file of envFiles) {
+  try {
+    process.loadEnvFile(file);
+    break;
+  } catch {
+    // Try next env file fallback
+  }
 }
 
 export default defineConfig({
