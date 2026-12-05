@@ -65,6 +65,15 @@ export class TicketsController {
     return this.ticketsService.replyAsUser(user.id, id, body.message);
   }
 
+  @Patch('my/:id/close')
+  @ResponseMessage('Ticket closed successfully')
+  closeMyTicket(
+    @CurrentUser() user: User,
+    @Param('id', { schema: uuidSchema }) id: string,
+  ) {
+    return this.ticketsService.closeMyTicket(user.id, id);
+  }
+
   // ---- Admin / Secretary routes ----
 
   @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)

@@ -137,6 +137,21 @@ export class TicketsService {
     return createdMessage;
   }
 
+  async closeMyTicket(userId: string, ticketId: string) {
+    const existing = await this.prisma.supportTicket.findFirst({
+      where: { id: ticketId, userId },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    return this.prisma.supportTicket.update({
+      where: { id: ticketId },
+      data: { status: TicketStatus.CLOSED },
+    });
+  }
+
   async listAllTickets(query: ListTicketsQuery) {
     const where: Prisma.SupportTicketWhereInput = {
       ...(query.status ? { status: query.status } : {}),

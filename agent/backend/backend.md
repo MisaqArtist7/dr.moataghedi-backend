@@ -71,6 +71,8 @@ export type TicketStatus = 'OPEN' | 'ANSWERED' | 'CLOSED';
 - **`GET /tickets/my/:id`** — Full ticket + all `messages[]` ordered chronologically (`createdAt asc`). Each message has `isFromStaff: boolean` (`false` = patient, `true` = admin/secretary) and `sender: { id, fullName, role }`.
 - **`POST /tickets/my/:id/messages`** — Patient sends a follow-up message in an existing ticket. Appends message (`isFromStaff: false`) and automatically sets ticket `status` back to `"OPEN"` so it bubbles to the top of the staff inbox.
   - **Body:** `{ "message": "ممنون، یه سوال دیگه هم داشتم..." }`
+- **`PATCH /tickets/my/:id/close`** — Patient closes their own ticket (sets `status` to `"CLOSED"`, moving it to the Closed tab while preserving full chat history).
+  - **Body:** none
 
 #### Admin / Secretary Endpoints (Roles: `SUPER_ADMIN`, `SECRETARY`)
 
