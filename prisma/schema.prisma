@@ -46,6 +46,9 @@ model User {
   handledConsultations  ConsultationRequest[] @relation("HandledConsultations")
   articles              Article[]
   updatedSiteSettings   SiteSetting[]
+  tickets               SupportTicket[]       @relation("UserTickets")
+  assignedTickets       SupportTicket[]       @relation("AssignedTickets")
+  sentTicketMessages    TicketMessage[]       @relation("SentTicketMessages")
 
   @@index([role])
   @@map("users")
@@ -394,4 +397,55 @@ model AssistantTopic {
 
   @@index([isActive, sortOrder])
   @@map("assistant_topics")
+}
+
+// ============================================================================
+// Support & Consultation Tickets (Persistent Threaded Chat)
+// ============================================================================
+
+enum TicketStatus {
+  /// Waiting for clinic staff reply
+  OPEN
+  /// Replied by admin or secretary
+  ANSWERED
+  /// Resolved / closed
+  CLOSED
+
+  @@map("ticket_status_enum")
+}
+
+model SupportTicket {
+  id            String          @id @default(uuid()) @db.Uuid
+  /// Short human-readable ticket code (e.g. "TK-482910")
+  ticketCode    String          @unique @map("ticket_code") @db.VarChar(20)
+  userId        String          @map("user_id") @db.Uuid
+  user          User            @relation("UserTickets", fields: [userId], references: [id], onDelete: Cascade)
+  subject       String          @db.VarChar(200)
+  status        TicketStatus    @default(OPEN)
+  assignedToId  String?         @map("assigned_to_id") @db.Uuid
+  assignedTo    User?           @relation("AssignedTickets", fields: [assignedToId], references: [id], onDelete: SetNull)
+  lastMessageAt DateTime        @default(now()) @map("last_message_at") @db.Timestamptz(6)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  messages      TicketMessage[]
+
+  @@index([userId, lastMessageAt])
+  @@index([status, lastMessageAt])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id          String        @id @default(uuid()) @db.Uuid
+  ticketId    String        @map("ticket_id") @db.Uuid
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId    String        @map("sender_id") @db.Uuid
+  sender      User          @relation("SentTicketMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  /// True when sent by SUPER_ADMIN or SECRETARY; false when sent by the patient
+  isFromStaff Boolean       @default(false) @map("is_from_staff")
+  body        String        @db.Text
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
 }
