@@ -368,3 +368,30 @@ model SiteSetting {
 
   @@map("site_settings")
 }
+
+// ============================================================================
+// Guided Smart Clinic Assistant
+// ============================================================================
+
+model AssistantTopic {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// Selectable prompt/title shown in the assistant list
+  title      String   @db.VarChar(200)
+  /// Optional grouping label (e.g. pre-op, post-op, pricing)
+  category   String?  @db.VarChar(100)
+  /// Doctor-approved answer returned when the user sends this topic
+  answer     String   @db.Text
+  /// Optional Call-To-Action button text below the answer
+  ctaLabel   String?  @map("cta_label") @db.VarChar(100)
+  /// Optional Call-To-Action route or URL (e.g. "/consultation")
+  ctaUrl     String?  @map("cta_url") @db.VarChar(300)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  /// Analytics counter tracking how often patients select this topic
+  clickCount Int      @default(0) @map("click_count")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([isActive, sortOrder])
+  @@map("assistant_topics")
+}
