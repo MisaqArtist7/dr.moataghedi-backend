@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
-import type { Prisma } from '../generated/prisma/client.js';
+import { ConsultationStatus, type Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import type {
   CreateConsultationInput,
   ListConsultationsQuery,
+  ScheduleConsultationInput,
   UpdateConsultationStaffInput,
 } from './consultations.schemas.js';
 
@@ -60,6 +61,8 @@ export class ConsultationsService {
         status: true,
         preferredDate: true,
         scheduledAt: true,
+        queueNumber: true,
+        clinicMessage: true,
         createdAt: true,
       },
     });
@@ -85,6 +88,8 @@ export class ConsultationsService {
         hasBreathingIssue: true,
         preferredDate: true,
         scheduledAt: true,
+        queueNumber: true,
+        clinicMessage: true,
         patientNote: true,
         status: true,
         attachments: true,
@@ -95,10 +100,18 @@ export class ConsultationsService {
   }
 
   async findAll(query: ListConsultationsQuery) {
+    const scheduledDateRange = query.scheduledDate
+      ? {
+          gte: new Date(`${query.scheduledDate}T00:00:00+03:30`),
+          lte: new Date(`${query.scheduledDate}T23:59:59.999+03:30`),
+        }
+      : undefined;
+
     const where: Prisma.ConsultationRequestWhereInput = {
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.type ? { type: query.type } : {}),
+      ...(scheduledDateRange ? { scheduledAt: scheduledDateRange } : {}),
       ...(query.search
         ? {
             OR: [
@@ -155,6 +168,50 @@ export class ConsultationsService {
     return record;
   }
 
+  async scheduleVisit(
+    id: string,
+    data: ScheduleConsultationInput,
+    staffUserId: string,
+  ) {
+    await this.findOne(id);
+
+    const queueNumber =
+      data.queueNumber ??
+      (await this.getNextQueueNumberForDate(data.scheduledAt, id));
+
+    const formattedDateTime = this.formatTehranDateTime(data.scheduledAt);
+    const defaultClinicMessage = `لطفاً در تاریخ و ساعت ${formattedDateTime} در مطب حضور داشته باشید. شماره نوبت شما: ${queueNumber}`;
+    const clinicMessage =
+      data.clinicMessage !== undefined
+        ? data.clinicMessage
+        : defaultClinicMessage;
+
+    const updated = await this.prisma.consultationRequest.update({
+      where: { id },
+      data: {
+        scheduledAt: data.scheduledAt,
+        queueNumber,
+        clinicMessage,
+        ...(data.staffNote !== undefined ? { staffNote: data.staffNote } : {}),
+        status: ConsultationStatus.CONFIRMED,
+        handledById: staffUserId,
+      },
+      include: {
+        attachments: true,
+        handledBy: { select: { id: true, fullName: true, phone: true } },
+      },
+    });
+
+    if (data.sendSms) {
+      const smsText = clinicMessage
+        ? `نوبت ویزیت شما تایید شد. ${clinicMessage} (کد پیگیری: ${updated.trackingCode})`
+        : `نوبت ویزیت شما برای ${formattedDateTime} تایید شد. شماره نوبت شما: ${queueNumber} (کد پیگیری: ${updated.trackingCode})`;
+      await this.smsService.sendMessage(updated.phone, smsText);
+    }
+
+    return updated;
+  }
+
   async updateByStaff(
     id: string,
     data: UpdateConsultationStaffInput,
@@ -178,5 +235,39 @@ export class ConsultationsService {
       data: { deletedAt: new Date() },
     });
     return { deleted: true };
+  }
+
+  private async getNextQueueNumberForDate(
+    scheduledAt: Date,
+    excludeId: string,
+  ): Promise<number> {
+    const tehranDateStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(scheduledAt);
+
+    const start = new Date(`${tehranDateStr}T00:00:00+03:30`);
+    const end = new Date(`${tehranDateStr}T23:59:59.999+03:30`);
+
+    const aggregate = await this.prisma.consultationRequest.aggregate({
+      where: {
+        deletedAt: null,
+        id: { not: excludeId },
+        scheduledAt: { gte: start, lte: end },
+      },
+      _max: { queueNumber: true },
+    });
+
+    return (aggregate._max.queueNumber ?? 0) + 1;
+  }
+
+  private formatTehranDateTime(date: Date): string {
+    return new Intl.DateTimeFormat('fa-IR', {
+      timeZone: 'Asia/Tehran',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(date);
   }
 }

@@ -18,9 +18,11 @@ import { UserRole, type User } from '../generated/prisma/client.js';
 import {
   createConsultationSchema,
   listConsultationsQuerySchema,
+  scheduleConsultationSchema,
   updateConsultationStaffSchema,
   type CreateConsultationInput,
   type ListConsultationsQuery,
+  type ScheduleConsultationInput,
   type UpdateConsultationStaffInput,
 } from './consultations.schemas.js';
 import { ConsultationsService } from './consultations.service.js';
@@ -68,6 +70,18 @@ export class ConsultationsController {
   @Get(':id')
   findOne(@Param('id', { schema: uuidSchema }) id: string) {
     return this.consultationsService.findOne(id);
+  }
+
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
+  @Patch(':id/schedule')
+  @ResponseMessage('Visit scheduled successfully')
+  scheduleVisit(
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Body({ schema: scheduleConsultationSchema })
+    body: ScheduleConsultationInput,
+    @CurrentUser() user: User,
+  ) {
+    return this.consultationsService.scheduleVisit(id, body, user.id);
   }
 
   @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)

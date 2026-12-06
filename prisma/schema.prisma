@@ -210,6 +210,10 @@ model ConsultationRequest {
   preferredDate      DateTime?                @map("preferred_date") @db.Timestamptz(6)
   /// Confirmed appointment date/time set by clinic staff
   scheduledAt        DateTime?                @map("scheduled_at") @db.Timestamptz(6)
+  /// Patient's turn/queue number for the scheduled visit (e.g. 12)
+  queueNumber        Int?                     @map("queue_number")
+  /// Message from clinic staff visible to the patient (e.g. arrival instructions)
+  clinicMessage      String?                  @map("clinic_message") @db.Text
   patientNote        String?                  @map("patient_note") @db.Text
   /// Internal note visible only to super admin and secretary
   staffNote          String?                  @map("staff_note") @db.Text
