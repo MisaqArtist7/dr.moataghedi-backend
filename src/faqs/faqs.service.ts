@@ -61,6 +61,7 @@ export class FaqsService {
     return this.prisma.faq.findMany({
       where: {
         ...(includeUnpublished ? {} : { isPublished: true }),
+        ...(query.phase ? { phase: query.phase } : {}),
         ...(query.categorySlug
           ? { category: { slug: query.categorySlug } }
           : {}),

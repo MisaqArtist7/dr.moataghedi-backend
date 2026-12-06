@@ -254,6 +254,14 @@ model ConsultationAttachment {
 // Frequently Asked Questions (FAQ)
 // ============================================================================
 
+enum FaqPhase {
+  BEFORE_SURGERY
+  AFTER_SURGERY
+  GENERAL
+
+  @@map("faq_phase_enum")
+}
+
 model FaqCategory {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   @db.VarChar(120)
@@ -273,6 +281,8 @@ model Faq {
   id          String       @id @default(uuid()) @db.Uuid
   categoryId  String?      @map("category_id") @db.Uuid
   category    FaqCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  phase       FaqPhase     @default(GENERAL)
+  tag         String?      @db.VarChar(100)
   question    String       @db.VarChar(300)
   answer      String       @db.Text
   sortOrder   Int          @default(0) @map("sort_order")
@@ -282,6 +292,7 @@ model Faq {
 
   @@index([categoryId, sortOrder])
   @@index([isPublished, sortOrder])
+  @@index([phase, isPublished, sortOrder])
   @@map("faqs")
 }
 
