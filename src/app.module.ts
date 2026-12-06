@@ -19,6 +19,7 @@ import { TransformResponseInterceptor } from './common/interceptors/transform-re
 import { ConsultationsModule } from './consultations/consultations.module.js';
 import { FaqsModule } from './faqs/faqs.module.js';
 import { GalleryModule } from './gallery/gallery.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SiteSettingsModule } from './site-settings/site-settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
@@ -57,6 +58,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     SiteSettingsModule,
     AssistantModule,
     TicketsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [
