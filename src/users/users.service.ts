@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -63,6 +64,24 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, data: UpdateProfileInput) {
+    const existing = await this.findOne(userId);
+
+    if (data.nationalCode !== undefined && existing.nationalCode) {
+      throw new ForbiddenException(
+        'کد ملی قبلاً ثبت شده و قابل تغییر نیست. برای ویرایش با پشتیبانی تماس بگیرید.',
+      );
+    }
+    if (data.email !== undefined && existing.email) {
+      throw new ForbiddenException(
+        'ایمیل قبلاً ثبت شده و قابل تغییر نیست. برای ویرایش با پشتیبانی تماس بگیرید.',
+      );
+    }
+    if (data.fullName !== undefined && existing.fullName) {
+      throw new ForbiddenException(
+        'نام و نام خانوادگی قبلاً ثبت شده و قابل تغییر نیست. برای ویرایش با پشتیبانی تماس بگیرید.',
+      );
+    }
+
     try {
       return await this.prisma.user.update({
         where: { id: userId },
