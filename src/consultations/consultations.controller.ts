@@ -14,7 +14,11 @@ import { Public } from '../auth/decorators/public.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
 import { uuidSchema } from '../common/schemas/common.schemas.js';
-import { UserRole, type User } from '../generated/prisma/client.js';
+import {
+  ConsultationType,
+  UserRole,
+  type User,
+} from '../generated/prisma/client.js';
 import {
   createConsultationSchema,
   listConsultationsQuerySchema,
@@ -55,6 +59,36 @@ export class ConsultationsController {
   @Get('my')
   findMine(@CurrentUser() user: User) {
     return this.consultationsService.findMyConsultations(user.id);
+  }
+
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
+  @Get('stats')
+  getStats() {
+    return this.consultationsService.getStats();
+  }
+
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
+  @Get('in-person')
+  findInPerson(
+    @Query({ schema: listConsultationsQuerySchema })
+    query: ListConsultationsQuery,
+  ) {
+    return this.consultationsService.findAll({
+      ...query,
+      type: ConsultationType.IN_PERSON,
+    });
+  }
+
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
+  @Get('online')
+  findOnline(
+    @Query({ schema: listConsultationsQuerySchema })
+    query: ListConsultationsQuery,
+  ) {
+    return this.consultationsService.findAll({
+      ...query,
+      type: ConsultationType.ONLINE,
+    });
   }
 
   @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)

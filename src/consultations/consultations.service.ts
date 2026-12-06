@@ -1,6 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
-import { ConsultationStatus, type Prisma } from '../generated/prisma/client.js';
+import {
+  ConsultationStatus,
+  ConsultationType,
+  NotificationType,
+  type Prisma,
+} from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import type {
@@ -15,6 +21,7 @@ export class ConsultationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly smsService: SmsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(data: CreateConsultationInput, userId?: string) {
@@ -99,6 +106,49 @@ export class ConsultationsService {
     });
   }
 
+  async getStats() {
+    const rows = await this.prisma.consultationRequest.groupBy({
+      by: ['type', 'status'],
+      where: { deletedAt: null },
+      _count: { _all: true },
+    });
+
+    const emptyBucket = () => ({
+      total: 0,
+      pending: 0,
+      confirmed: 0,
+      completed: 0,
+      cancelled: 0,
+    });
+
+    const inPerson = emptyBucket();
+    const online = emptyBucket();
+
+    for (const row of rows) {
+      const bucket =
+        row.type === ConsultationType.IN_PERSON ? inPerson : online;
+      const count = row._count._all;
+      bucket.total += count;
+
+      switch (row.status) {
+        case ConsultationStatus.PENDING:
+          bucket.pending += count;
+          break;
+        case ConsultationStatus.CONFIRMED:
+          bucket.confirmed += count;
+          break;
+        case ConsultationStatus.COMPLETED:
+          bucket.completed += count;
+          break;
+        case ConsultationStatus.CANCELLED:
+          bucket.cancelled += count;
+          break;
+      }
+    }
+
+    return { inPerson, online };
+  }
+
   async findAll(query: ListConsultationsQuery) {
     const scheduledDateRange = query.scheduledDate
       ? {
@@ -173,14 +223,21 @@ export class ConsultationsService {
     data: ScheduleConsultationInput,
     staffUserId: string,
   ) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
 
     const queueNumber =
       data.queueNumber ??
-      (await this.getNextQueueNumberForDate(data.scheduledAt, id));
+      (await this.getNextQueueNumberForDate(
+        data.scheduledAt,
+        id,
+        existing.type,
+      ));
 
     const formattedDateTime = this.formatTehranDateTime(data.scheduledAt);
-    const defaultClinicMessage = `لطفاً در تاریخ و ساعت ${formattedDateTime} در مطب حضور داشته باشید. شماره نوبت شما: ${queueNumber}`;
+    const isInPerson = existing.type === ConsultationType.IN_PERSON;
+    const defaultClinicMessage = isInPerson
+      ? `لطفاً در تاریخ و ساعت ${formattedDateTime} در مطب حضور داشته باشید. شماره نوبت شما: ${queueNumber}`
+      : `نوبت ویزیت آنلاین شما برای تاریخ و ساعت ${formattedDateTime} ثبت شد. شماره نوبت شما: ${queueNumber}`;
     const clinicMessage =
       data.clinicMessage !== undefined
         ? data.clinicMessage
@@ -201,6 +258,26 @@ export class ConsultationsService {
         handledBy: { select: { id: true, fullName: true, phone: true } },
       },
     });
+
+    const targetUserId = await this.resolvePatientUserId(
+      updated.userId,
+      updated.phone,
+    );
+    if (targetUserId) {
+      await this.notificationsService.create({
+        userId: targetUserId,
+        type: NotificationType.VISIT_SCHEDULED,
+        title: isInPerson ? 'تعیین زمان ویزیت حضوری' : 'تعیین زمان ویزیت آنلاین',
+        body: clinicMessage ?? defaultClinicMessage,
+        consultationId: updated.id,
+        metadata: {
+          trackingCode: updated.trackingCode,
+          consultationType: updated.type,
+          scheduledAt: updated.scheduledAt?.toISOString() ?? null,
+          queueNumber,
+        },
+      });
+    }
 
     if (data.sendSms) {
       const smsText = clinicMessage
@@ -237,9 +314,24 @@ export class ConsultationsService {
     return { deleted: true };
   }
 
+  private async resolvePatientUserId(
+    userId: string | null,
+    phone: string,
+  ): Promise<string | null> {
+    if (userId) {
+      return userId;
+    }
+    const user = await this.prisma.user.findFirst({
+      where: { phone, deletedAt: null },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  }
+
   private async getNextQueueNumberForDate(
     scheduledAt: Date,
     excludeId: string,
+    type: ConsultationType,
   ): Promise<number> {
     const tehranDateStr = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Tehran',
@@ -255,6 +347,7 @@ export class ConsultationsService {
       where: {
         deletedAt: null,
         id: { not: excludeId },
+        type,
         scheduledAt: { gte: start, lte: end },
       },
       _max: { queueNumber: true },
