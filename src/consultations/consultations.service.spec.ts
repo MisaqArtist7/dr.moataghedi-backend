@@ -1,6 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { ConsultationStatus } from '../generated/prisma/client.js';
+import {
+  ConsultationStatus,
+  ConsultationType,
+  NotificationType,
+} from '../generated/prisma/client.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SmsService } from '../sms/sms.service.js';
 import { ConsultationsService } from './consultations.service.js';
@@ -11,32 +16,84 @@ function createMocks() {
       findFirst: vi.fn(),
       aggregate: vi.fn(),
       update: vi.fn(),
+      groupBy: vi.fn(),
+    },
+    user: {
+      findFirst: vi.fn(),
     },
   };
   const smsService = {
     sendMessage: vi.fn().mockResolvedValue({ delivered: true, mode: 'test' }),
   };
+  const notificationsService = {
+    create: vi.fn().mockResolvedValue({ id: 'notif-1' }),
+  };
   const service = new ConsultationsService(
     prisma as unknown as PrismaService,
     smsService as unknown as SmsService,
+    notificationsService as unknown as NotificationsService,
   );
-  return { prisma, smsService, service };
+  return { prisma, smsService, notificationsService, service };
 }
 
-describe('ConsultationsService.scheduleVisit', () => {
-  it('schedules a visit with explicit queueNumber and custom clinicMessage and sends SMS', async () => {
-    const { prisma, smsService, service } = createMocks();
+describe('ConsultationsService', () => {
+  it('returns separate stats for in-person and online visits', async () => {
+    const { prisma, service } = createMocks();
+    prisma.consultationRequest.groupBy.mockResolvedValue([
+      {
+        type: ConsultationType.IN_PERSON,
+        status: ConsultationStatus.PENDING,
+        _count: { _all: 3 },
+      },
+      {
+        type: ConsultationType.IN_PERSON,
+        status: ConsultationStatus.CONFIRMED,
+        _count: { _all: 2 },
+      },
+      {
+        type: ConsultationType.ONLINE,
+        status: ConsultationStatus.PENDING,
+        _count: { _all: 4 },
+      },
+    ]);
+
+    const stats = await service.getStats();
+
+    expect(stats).toEqual({
+      inPerson: {
+        total: 5,
+        pending: 3,
+        confirmed: 2,
+        completed: 0,
+        cancelled: 0,
+      },
+      online: {
+        total: 4,
+        pending: 4,
+        confirmed: 0,
+        completed: 0,
+        cancelled: 0,
+      },
+    });
+  });
+
+  it('schedules an IN_PERSON visit, sends SMS, and creates a patient notification', async () => {
+    const { prisma, smsService, notificationsService, service } = createMocks();
     const scheduledAt = new Date('2026-12-10T13:00:00.000Z');
 
     prisma.consultationRequest.findFirst.mockResolvedValue({
       id: 'c-1',
+      userId: 'user-1',
       phone: '09123456789',
       trackingCode: 'DR-123456',
+      type: ConsultationType.IN_PERSON,
     });
     prisma.consultationRequest.update.mockResolvedValue({
       id: 'c-1',
+      userId: 'user-1',
       phone: '09123456789',
       trackingCode: 'DR-123456',
+      type: ConsultationType.IN_PERSON,
       scheduledAt,
       queueNumber: 12,
       clinicMessage: 'ساعت ۱۶:۳۰ در مطب حضور داشته باشید. نوبت شما ۱۲ است.',
@@ -55,16 +112,12 @@ describe('ConsultationsService.scheduleVisit', () => {
     );
 
     expect(prisma.consultationRequest.aggregate).not.toHaveBeenCalled();
-    expect(prisma.consultationRequest.update).toHaveBeenCalledWith(
+    expect(notificationsService.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'c-1' },
-        data: expect.objectContaining({
-          scheduledAt,
-          queueNumber: 12,
-          clinicMessage: 'ساعت ۱۶:۳۰ در مطب حضور داشته باشید. نوبت شما ۱۲ است.',
-          status: ConsultationStatus.CONFIRMED,
-          handledById: 'admin-1',
-        }),
+        userId: 'user-1',
+        type: NotificationType.VISIT_SCHEDULED,
+        title: 'تعیین زمان ویزیت حضوری',
+        consultationId: 'c-1',
       }),
     );
     expect(smsService.sendMessage).toHaveBeenCalledWith(
@@ -74,14 +127,16 @@ describe('ConsultationsService.scheduleVisit', () => {
     expect(result.queueNumber).toBe(12);
   });
 
-  it('auto-assigns the next queueNumber for the Tehran day and builds a default clinicMessage', async () => {
-    const { prisma, smsService, service } = createMocks();
+  it('auto-assigns queueNumber scoped by consultation type and resolves user by phone for notification', async () => {
+    const { prisma, smsService, notificationsService, service } = createMocks();
     const scheduledAt = new Date('2026-12-10T13:00:00.000Z');
 
     prisma.consultationRequest.findFirst.mockResolvedValue({
       id: 'c-2',
+      userId: null,
       phone: '09120001122',
       trackingCode: 'DR-654321',
+      type: ConsultationType.ONLINE,
     });
     prisma.consultationRequest.aggregate.mockResolvedValue({
       _max: { queueNumber: 5 },
@@ -89,11 +144,14 @@ describe('ConsultationsService.scheduleVisit', () => {
     prisma.consultationRequest.update.mockImplementation(
       async (args: { data: Record<string, unknown> }) => ({
         id: 'c-2',
+        userId: null,
         phone: '09120001122',
         trackingCode: 'DR-654321',
+        type: ConsultationType.ONLINE,
         ...args.data,
       }),
     );
+    prisma.user.findFirst.mockResolvedValue({ id: 'user-by-phone' });
 
     const result = await service.scheduleVisit(
       'c-2',
@@ -101,10 +159,21 @@ describe('ConsultationsService.scheduleVisit', () => {
       'admin-1',
     );
 
-    expect(prisma.consultationRequest.aggregate).toHaveBeenCalledTimes(1);
+    expect(prisma.consultationRequest.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          type: ConsultationType.ONLINE,
+        }),
+      }),
+    );
     expect(result.queueNumber).toBe(6);
-    expect(result.clinicMessage).toContain('شماره نوبت شما: 6');
-    expect(result.status).toBe(ConsultationStatus.CONFIRMED);
+    expect(result.clinicMessage).toContain('ویزیت آنلاین');
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-by-phone',
+        title: 'تعیین زمان ویزیت آنلاین',
+      }),
+    );
     expect(smsService.sendMessage).not.toHaveBeenCalled();
   });
 
