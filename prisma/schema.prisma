@@ -49,6 +49,7 @@ model User {
   tickets               SupportTicket[]       @relation("UserTickets")
   assignedTickets       SupportTicket[]       @relation("AssignedTickets")
   sentTicketMessages    TicketMessage[]       @relation("SentTicketMessages")
+  notifications         Notification[]
 
   @@index([role])
   @@map("users")
@@ -223,6 +224,7 @@ model ConsultationRequest {
   handledBy          User?                    @relation("HandledConsultations", fields: [handledById], references: [id], onDelete: SetNull)
 
   attachments        ConsultationAttachment[]
+  notifications      Notification[]
 
   createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -452,4 +454,35 @@ model TicketMessage {
 
   @@index([ticketId, createdAt])
   @@map("ticket_messages")
+}
+
+// ============================================================================
+// In-App Notifications (Patient Panel)
+// ============================================================================
+
+enum NotificationType {
+  VISIT_SCHEDULED
+  VISIT_STATUS_CHANGED
+  GENERAL
+
+  @@map("notification_type_enum")
+}
+
+model Notification {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           NotificationType     @default(GENERAL)
+  title          String               @db.VarChar(200)
+  body           String               @db.Text
+  consultationId String?              @map("consultation_id") @db.Uuid
+  consultation   ConsultationRequest? @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  metadata       Json?                @db.JsonB
+  isRead         Boolean              @default(false) @map("is_read")
+  readAt         DateTime?            @map("read_at") @db.Timestamptz(6)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, isRead, createdAt])
+  @@index([consultationId])
+  @@map("notifications")
 }
