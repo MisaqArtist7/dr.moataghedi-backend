@@ -8,10 +8,10 @@ export type AskAssistantInput = z.infer<typeof askAssistantSchema>;
 
 export const createAssistantTopicSchema = z.object({
   title: z.string().trim().min(2).max(200),
-  category: z.string().trim().max(100).optional(),
+  category: z.string().trim().max(100).nullable().optional(),
   answer: z.string().trim().min(2),
-  ctaLabel: z.string().trim().max(100).optional(),
-  ctaUrl: z.string().trim().max(300).optional(),
+  ctaLabel: z.string().trim().max(100).nullable().optional(),
+  ctaUrl: z.string().trim().max(300).nullable().optional(),
   sortOrder: z.coerce.number().int().default(0),
   isActive: z.boolean().default(true),
 });

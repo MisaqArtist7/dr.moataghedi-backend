@@ -68,7 +68,7 @@ export class AssistantController {
     return this.assistantService.updateTopic(id, body);
   }
 
-  @Roles(UserRole.SUPER_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
   @Delete('topics/:id')
   @ResponseMessage('Assistant topic deleted successfully')
   deleteTopic(@Param('id', { schema: uuidSchema }) id: string) {
