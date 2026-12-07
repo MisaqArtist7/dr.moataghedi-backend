@@ -78,7 +78,7 @@ export class GalleryService {
         error.code === 'P2003'
       ) {
         throw new ConflictException(
-          'Cannot delete category while gallery items still reference it',
+          'امکان حذف این لیبل وجود ندارد؛ ابتدا نمونه کارهای متصل به آن را ویرایش یا حذف کنید.',
         );
       }
       throw error;
