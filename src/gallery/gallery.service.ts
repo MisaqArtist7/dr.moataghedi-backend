@@ -1,4 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -11,7 +15,14 @@ import type {
   ListGalleryQuery,
   UpdateGalleryCategoryInput,
   UpdateGalleryItemInput,
+  UploadGalleryImageInput,
 } from './gallery.schemas.js';
+
+const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6MB
+
+function buildAutoSlug(prefix: string): string {
+  return `${prefix}-${randomUUID().slice(0, 8)}`;
+}
 
 @Injectable()
 export class GalleryService {
@@ -27,8 +38,11 @@ export class GalleryService {
   }
 
   async createCategory(data: CreateGalleryCategoryInput) {
+    const slug = data.slug?.trim() || buildAutoSlug('cat');
     try {
-      return await this.prisma.galleryCategory.create({ data });
+      return await this.prisma.galleryCategory.create({
+        data: { ...data, slug },
+      });
     } catch (error) {
       this.handlePrismaError(error, 'Gallery category slug already exists');
     }
@@ -119,10 +133,41 @@ export class GalleryService {
     return item;
   }
 
+  async uploadImage(input: UploadGalleryImageInput) {
+    const match = /^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/.exec(
+      input.dataUrl,
+    );
+    if (!match) {
+      throw new BadRequestException('فرمت تصویر نامعتبر است.');
+    }
+
+    const rawExt = match[1];
+    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+    const buffer = Buffer.from(match[2], 'base64');
+
+    if (buffer.length === 0 || buffer.length > MAX_UPLOAD_BYTES) {
+      throw new BadRequestException(
+        'حجم تصویر باید کمتر از ۶ مگابایت باشد.',
+      );
+    }
+
+    const dir = join(process.cwd(), 'uploads', 'gallery');
+    await mkdir(dir, { recursive: true });
+    const filename = `${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
+    await writeFile(join(dir, filename), buffer);
+
+    return {
+      url: `/uploads/gallery/${filename}`,
+      size: buffer.length,
+    };
+  }
+
   async createItem(data: CreateGalleryItemInput, createdById: string) {
+    const slug = data.slug?.trim() || buildAutoSlug('case');
+    const afterImageUrl = data.afterImageUrl?.trim() || null;
     try {
       return await this.prisma.galleryItem.create({
-        data: { ...data, createdById },
+        data: { ...data, slug, afterImageUrl, createdById },
         include: {
           category: { select: { id: true, name: true, slug: true } },
         },
@@ -139,10 +184,19 @@ export class GalleryService {
     if (!existing) {
       throw new NotFoundException('Gallery item not found');
     }
+    const normalizedAfterUrl =
+      data.afterImageUrl === undefined
+        ? undefined
+        : data.afterImageUrl?.trim() || null;
     try {
       return await this.prisma.galleryItem.update({
         where: { id },
-        data,
+        data: {
+          ...data,
+          ...(normalizedAfterUrl !== undefined
+            ? { afterImageUrl: normalizedAfterUrl }
+            : {}),
+        },
         include: {
           category: { select: { id: true, name: true, slug: true } },
         },

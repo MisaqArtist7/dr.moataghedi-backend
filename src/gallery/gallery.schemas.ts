@@ -8,7 +8,7 @@ import { NoseType } from '../generated/prisma/client.js';
 
 export const createGalleryCategorySchema = z.object({
   name: z.string().trim().min(2).max(100),
-  slug: slugSchema.max(120),
+  slug: slugSchema.max(120).optional(),
   seoTitle: z.string().trim().max(160).optional(),
   seoDescription: z.string().trim().max(320).optional(),
   sortOrder: z.coerce.number().int().default(0),
@@ -25,18 +25,18 @@ export type UpdateGalleryCategoryInput = z.infer<
 >;
 
 export const createGalleryItemSchema = z.object({
-  slug: slugSchema.max(180),
+  slug: slugSchema.max(180).optional(),
   title: z.string().trim().min(2).max(200),
   summary: z.string().trim().min(2).max(500),
-  description: z.string().trim().optional(),
+  description: z.string().trim().nullable().optional(),
   categoryId: uuidSchema,
-  noseType: z.enum(NoseType).optional(),
-  postOpDuration: z.string().trim().max(100).optional(),
+  noseType: z.enum(NoseType).nullable().optional(),
+  postOpDuration: z.string().trim().max(100).nullable().optional(),
   beforeImageUrl: z.string().trim().min(1).max(500),
-  beforeImageAlt: z.string().trim().max(255).optional(),
+  beforeImageAlt: z.string().trim().max(255).nullable().optional(),
   beforeLabel: z.string().trim().max(50).default('قبل'),
-  afterImageUrl: z.string().trim().min(1).max(500).optional(),
-  afterImageAlt: z.string().trim().max(255).optional(),
+  afterImageUrl: z.string().trim().max(500).nullable().optional(),
+  afterImageAlt: z.string().trim().max(255).nullable().optional(),
   afterLabel: z.string().trim().max(50).default('بعد'),
   seoTitle: z.string().trim().max(160).optional(),
   seoDescription: z.string().trim().max(320).optional(),
@@ -45,6 +45,17 @@ export const createGalleryItemSchema = z.object({
   sortOrder: z.coerce.number().int().default(0),
 });
 export type CreateGalleryItemInput = z.infer<typeof createGalleryItemSchema>;
+
+export const uploadGalleryImageSchema = z.object({
+  dataUrl: z
+    .string()
+    .trim()
+    .regex(
+      /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/,
+      'فرمت تصویر باید JPG، PNG یا WebP باشد.',
+    ),
+});
+export type UploadGalleryImageInput = z.infer<typeof uploadGalleryImageSchema>;
 
 export const updateGalleryItemSchema = createGalleryItemSchema.partial();
 export type UpdateGalleryItemInput = z.infer<typeof updateGalleryItemSchema>;

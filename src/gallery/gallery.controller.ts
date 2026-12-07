@@ -20,11 +20,13 @@ import {
   listGalleryQuerySchema,
   updateGalleryCategorySchema,
   updateGalleryItemSchema,
+  uploadGalleryImageSchema,
   type CreateGalleryCategoryInput,
   type CreateGalleryItemInput,
   type ListGalleryQuery,
   type UpdateGalleryCategoryInput,
   type UpdateGalleryItemInput,
+  type UploadGalleryImageInput,
 } from './gallery.schemas.js';
 import { GalleryService } from './gallery.service.js';
 
@@ -67,11 +69,22 @@ export class GalleryController {
     return this.galleryService.updateCategory(id, body);
   }
 
-  @Roles(UserRole.SUPER_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
   @Delete('categories/:id')
   @ResponseMessage('Gallery category deleted successfully')
   deleteCategory(@Param('id', { schema: uuidSchema }) id: string) {
     return this.galleryService.deleteCategory(id);
+  }
+
+  // ---- Upload ----
+
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
+  @Post('upload')
+  @ResponseMessage('Gallery image uploaded successfully')
+  uploadImage(
+    @Body({ schema: uploadGalleryImageSchema }) body: UploadGalleryImageInput,
+  ) {
+    return this.galleryService.uploadImage(body);
   }
 
   // ---- Items ----
