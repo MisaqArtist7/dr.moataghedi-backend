@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ConsultationStatus,
@@ -188,5 +188,48 @@ describe('ConsultationsService', () => {
         'admin-1',
       ),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('allows patient to cancel their own PENDING consultation', async () => {
+    const { prisma, service } = createMocks();
+    prisma.consultationRequest.findFirst.mockResolvedValue({
+      id: 'c-10',
+      userId: 'user-1',
+      phone: '09123456789',
+      status: ConsultationStatus.PENDING,
+    });
+    prisma.consultationRequest.update.mockResolvedValue({
+      id: 'c-10',
+      status: ConsultationStatus.CANCELLED,
+    });
+
+    const result = await service.cancelMyConsultation(
+      'c-10',
+      'user-1',
+      '09123456789',
+    );
+
+    expect(result.status).toBe(ConsultationStatus.CANCELLED);
+    expect(prisma.consultationRequest.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'c-10' },
+        data: { status: ConsultationStatus.CANCELLED },
+      }),
+    );
+  });
+
+  it('prevents patient from cancelling a consultation after staff has responded', async () => {
+    const { prisma, service } = createMocks();
+    prisma.consultationRequest.findFirst.mockResolvedValue({
+      id: 'c-11',
+      userId: 'user-1',
+      phone: '09123456789',
+      status: ConsultationStatus.CONFIRMED,
+    });
+
+    await expect(
+      service.cancelMyConsultation('c-11', 'user-1', '09123456789'),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.consultationRequest.update).not.toHaveBeenCalled();
   });
 });

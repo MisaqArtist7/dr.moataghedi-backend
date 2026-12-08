@@ -61,6 +61,19 @@ export class ConsultationsController {
     return this.consultationsService.findMyConsultations(user.id, user.phone);
   }
 
+  @Patch('my/:id/cancel')
+  @ResponseMessage('درخواست نوبت شما با موفقیت لغو شد.')
+  cancelMine(
+    @Param('id', { schema: uuidSchema }) id: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.consultationsService.cancelMyConsultation(
+      id,
+      user.id,
+      user.phone,
+    );
+  }
+
   @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
   @Get('stats')
   getStats() {

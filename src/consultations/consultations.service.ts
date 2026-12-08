@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import {
   ConsultationStatus,
@@ -106,6 +110,51 @@ export class ConsultationsService {
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async cancelMyConsultation(id: string, userId: string, phone?: string) {
+    const existing = await this.prisma.consultationRequest.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+        OR: [{ userId }, ...(phone ? [{ phone }] : [])],
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('درخواست ویزیت یافت نشد.');
+    }
+
+    if (existing.status !== ConsultationStatus.PENDING) {
+      throw new BadRequestException(
+        'این نوبت توسط مطب بررسی شده و دیگر امکان لغو آن وجود ندارد.',
+      );
+    }
+
+    return this.prisma.consultationRequest.update({
+      where: { id: existing.id },
+      data: { status: ConsultationStatus.CANCELLED },
+      select: {
+        id: true,
+        trackingCode: true,
+        fullName: true,
+        phone: true,
+        age: true,
+        city: true,
+        type: true,
+        noseType: true,
+        hasPreviousSurgery: true,
+        hasBreathingIssue: true,
+        preferredDate: true,
+        scheduledAt: true,
+        queueNumber: true,
+        clinicMessage: true,
+        patientNote: true,
+        status: true,
+        attachments: true,
+        createdAt: true,
+      },
     });
   }
 
