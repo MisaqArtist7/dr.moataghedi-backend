@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  ConsultationStatus,
   NotificationType,
   type Prisma,
 } from '../generated/prisma/client.js';
@@ -33,8 +34,23 @@ export class NotificationsService {
   }
 
   async findMine(userId: string, query: ListMyNotificationsQuery) {
-    const where: Prisma.NotificationWhereInput = {
+    const activeFilter: Prisma.NotificationWhereInput = {
       userId,
+      OR: [
+        { consultationId: null },
+        {
+          consultation: {
+            deletedAt: null,
+            status: {
+              notIn: [ConsultationStatus.CANCELLED, ConsultationStatus.CLOSED],
+            },
+          },
+        },
+      ],
+    };
+
+    const where: Prisma.NotificationWhereInput = {
+      ...activeFilter,
       ...(query.unreadOnly ? { isRead: false } : {}),
     };
 
@@ -47,7 +63,7 @@ export class NotificationsService {
       }),
       this.prisma.notification.count({ where }),
       this.prisma.notification.count({
-        where: { userId, isRead: false },
+        where: { ...activeFilter, isRead: false },
       }),
     ]);
 

@@ -365,6 +365,9 @@ export class ConsultationsService implements OnModuleInit, OnModuleDestroy {
       updated.phone,
     );
     if (targetUserId) {
+      await this.prisma.notification.deleteMany({
+        where: { consultationId: updated.id },
+      });
       await this.notificationsService.create({
         userId: targetUserId,
         type: NotificationType.VISIT_SCHEDULED,
