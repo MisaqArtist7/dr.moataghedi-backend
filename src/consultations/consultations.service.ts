@@ -364,6 +364,7 @@ export class ConsultationsService {
 
     const shouldClearSchedule =
       data.status === ConsultationStatus.PENDING ||
+      data.status === ConsultationStatus.CONFIRMED ||
       data.status === ConsultationStatus.CANCELLED;
 
     return this.prisma.consultationRequest.update({
