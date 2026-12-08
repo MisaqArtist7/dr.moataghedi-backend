@@ -352,6 +352,16 @@ export class ConsultationsService {
       );
     }
 
+    if (
+      data.status === ConsultationStatus.COMPLETED &&
+      !existing.scheduledAt &&
+      !data.scheduledAt
+    ) {
+      throw new BadRequestException(
+        'برای تغییر وضعیت به «انجام شده»، ابتدا باید تاریخ ویزیت را تعیین کنید.',
+      );
+    }
+
     const shouldClearSchedule =
       data.status === ConsultationStatus.PENDING ||
       data.status === ConsultationStatus.CANCELLED;
