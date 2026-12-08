@@ -79,9 +79,12 @@ export class ConsultationsService {
     return record;
   }
 
-  findMyConsultations(userId: string) {
+  findMyConsultations(userId: string, phone?: string) {
     return this.prisma.consultationRequest.findMany({
-      where: { userId, deletedAt: null },
+      where: {
+        deletedAt: null,
+        OR: [{ userId }, ...(phone ? [{ phone }] : [])],
+      },
       select: {
         id: true,
         trackingCode: true,

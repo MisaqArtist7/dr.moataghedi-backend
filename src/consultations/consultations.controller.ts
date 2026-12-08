@@ -58,7 +58,7 @@ export class ConsultationsController {
 
   @Get('my')
   findMine(@CurrentUser() user: User) {
-    return this.consultationsService.findMyConsultations(user.id);
+    return this.consultationsService.findMyConsultations(user.id, user.phone);
   }
 
   @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
