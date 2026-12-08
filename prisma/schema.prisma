@@ -179,6 +179,7 @@ enum ConsultationStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+  CLOSED
 
   @@map("consultation_status_enum")
 }
