@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import {
   NotificationType,
@@ -347,6 +351,12 @@ export class TicketsService {
 
     if (!existing) {
       throw new NotFoundException('Ticket not found');
+    }
+
+    if (existing.status !== TicketStatus.CLOSED) {
+      throw new BadRequestException(
+        'فقط تیکت‌های بسته‌شده قابل انتقال به سطل زباله هستند.',
+      );
     }
 
     await this.prisma.supportTicket.update({
