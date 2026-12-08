@@ -2,6 +2,8 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
 } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import {
@@ -21,12 +23,46 @@ import type {
 } from './consultations.schemas.js';
 
 @Injectable()
-export class ConsultationsService {
+export class ConsultationsService implements OnModuleInit, OnModuleDestroy {
+  private autoCloseTimer: NodeJS.Timeout | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly smsService: SmsService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  onModuleInit() {
+    void this.autoCloseExpiredConsultations().catch(() => undefined);
+    this.autoCloseTimer = setInterval(
+      () => {
+        void this.autoCloseExpiredConsultations().catch(() => undefined);
+      },
+      15 * 60 * 1000,
+    );
+    this.autoCloseTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.autoCloseTimer) {
+      clearInterval(this.autoCloseTimer);
+      this.autoCloseTimer = null;
+    }
+  }
+
+  async autoCloseExpiredConsultations() {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    return this.prisma.consultationRequest.updateMany({
+      where: {
+        deletedAt: null,
+        status: ConsultationStatus.COMPLETED,
+        scheduledAt: { lte: cutoff },
+      },
+      data: {
+        status: ConsultationStatus.CLOSED,
+      },
+    });
+  }
 
   async create(data: CreateConsultationInput, userId?: string) {
     const { attachments, ...fields } = data;
@@ -83,7 +119,8 @@ export class ConsultationsService {
     return record;
   }
 
-  findMyConsultations(userId: string, phone?: string) {
+  async findMyConsultations(userId: string, phone?: string) {
+    await this.autoCloseExpiredConsultations();
     return this.prisma.consultationRequest.findMany({
       where: {
         deletedAt: null,
@@ -163,6 +200,7 @@ export class ConsultationsService {
   }
 
   async getStats() {
+    await this.autoCloseExpiredConsultations();
     const rows = await this.prisma.consultationRequest.groupBy({
       by: ['type', 'status'],
       where: { deletedAt: null },
@@ -210,6 +248,7 @@ export class ConsultationsService {
   }
 
   async findAll(query: ListConsultationsQuery) {
+    await this.autoCloseExpiredConsultations();
     const scheduledDateRange = query.scheduledDate
       ? {
           gte: new Date(`${query.scheduledDate}T00:00:00+03:30`),
