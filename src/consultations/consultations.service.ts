@@ -282,19 +282,13 @@ export class ConsultationsService {
       );
     }
 
-    const queueNumber =
-      data.queueNumber ??
-      (await this.getNextQueueNumberForDate(
-        data.scheduledAt,
-        id,
-        existing.type,
-      ));
+    const queueNumber = data.queueNumber ?? null;
 
-    const formattedDateTime = this.formatTehranDateTime(data.scheduledAt);
+    const formattedDate = this.formatTehranDate(data.scheduledAt);
     const isInPerson = existing.type === ConsultationType.IN_PERSON;
     const defaultClinicMessage = isInPerson
-      ? `لطفاً در تاریخ و ساعت ${formattedDateTime} در مطب حضور داشته باشید. شماره نوبت شما: ${queueNumber}`
-      : `نوبت ویزیت آنلاین شما برای تاریخ و ساعت ${formattedDateTime} ثبت شد. شماره نوبت شما: ${queueNumber}`;
+      ? `لطفاً در تاریخ ${formattedDate} بین ساعت ۱۲ تا ۱ در مطب حضور داشته باشید.`
+      : `نوبت ویزیت آنلاین شما برای تاریخ ${formattedDate} ثبت و تایید شد. لطفاً بین ساعت ۱۲ تا ۱ در دسترس باشید.`;
     const clinicMessage =
       data.clinicMessage !== undefined
         ? data.clinicMessage
@@ -339,7 +333,7 @@ export class ConsultationsService {
     if (data.sendSms) {
       const smsText = clinicMessage
         ? `نوبت ویزیت شما تایید شد. ${clinicMessage} (کد پیگیری: ${updated.trackingCode})`
-        : `نوبت ویزیت شما برای ${formattedDateTime} تایید شد. شماره نوبت شما: ${queueNumber} (کد پیگیری: ${updated.trackingCode})`;
+        : `نوبت ویزیت شما برای تاریخ ${formattedDate} تایید شد. لطفاً بین ساعت ۱۲ تا ۱ در مطب حضور داشته باشید. (کد پیگیری: ${updated.trackingCode})`;
       await this.smsService.sendMessage(updated.phone, smsText);
     }
 
