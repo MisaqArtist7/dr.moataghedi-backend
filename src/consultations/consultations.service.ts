@@ -436,12 +436,6 @@ export class ConsultationsService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    if (existing.status === ConsultationStatus.CANCELLED) {
-      throw new BadRequestException(
-        'نوبت لغو شده قابل تغییر وضعیت نیست؛ فقط می‌توانید آن را ببندید.',
-      );
-    }
-
     if (
       data.status === ConsultationStatus.COMPLETED &&
       !existing.scheduledAt &&
