@@ -16,6 +16,7 @@ function createMocks() {
       findFirst: vi.fn(),
       aggregate: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       groupBy: vi.fn(),
     },
     notification: {
@@ -227,5 +228,24 @@ describe('ConsultationsService', () => {
       service.cancelMyConsultation('c-11', 'user-1', '09123456789'),
     ).rejects.toThrow(BadRequestException);
     expect(prisma.consultationRequest.update).not.toHaveBeenCalled();
+  });
+
+  it('automatically closes COMPLETED consultations 1 day after scheduledAt', async () => {
+    const { prisma, service } = createMocks();
+    prisma.consultationRequest.updateMany.mockResolvedValue({ count: 2 });
+
+    const res = await service.autoCloseExpiredConsultations();
+
+    expect(res.count).toBe(2);
+    expect(prisma.consultationRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          deletedAt: null,
+          status: ConsultationStatus.COMPLETED,
+          scheduledAt: { lte: expect.any(Date) },
+        }),
+        data: { status: ConsultationStatus.CLOSED },
+      }),
+    );
   });
 });
