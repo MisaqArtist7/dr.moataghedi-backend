@@ -171,6 +171,7 @@ export class ConsultationsService {
       confirmed: 0,
       completed: 0,
       cancelled: 0,
+      closed: 0,
     });
 
     const inPerson = emptyBucket();
@@ -194,6 +195,9 @@ export class ConsultationsService {
           break;
         case ConsultationStatus.CANCELLED:
           bucket.cancelled += count;
+          break;
+        case ConsultationStatus.CLOSED:
+          bucket.closed += count;
           break;
       }
     }
@@ -276,9 +280,12 @@ export class ConsultationsService {
     staffUserId: string,
   ) {
     const existing = await this.findOne(id);
-    if (existing.status === ConsultationStatus.CANCELLED) {
+    if (
+      existing.status === ConsultationStatus.CANCELLED ||
+      existing.status === ConsultationStatus.CLOSED
+    ) {
       throw new BadRequestException(
-        'این نوبت لغو شده است و امکان تعیین زمان برای آن وجود ندارد.',
+        'این نوبت لغو یا بسته شده است و امکان تعیین تاریخ برای آن وجود ندارد.',
       );
     }
 
@@ -340,15 +347,55 @@ export class ConsultationsService {
     return updated;
   }
 
+  private isEligibleToClose(existing: {
+    status: ConsultationStatus;
+    scheduledAt: Date | null;
+  }): boolean {
+    if (existing.status === ConsultationStatus.CANCELLED) {
+      return true;
+    }
+    if (
+      existing.status === ConsultationStatus.COMPLETED &&
+      existing.scheduledAt
+    ) {
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      return Date.now() >= existing.scheduledAt.getTime() + oneDayMs;
+    }
+    return false;
+  }
+
   async updateByStaff(
     id: string,
     data: UpdateConsultationStaffInput,
     staffUserId: string,
   ) {
     const existing = await this.findOne(id);
+
+    if (existing.status === ConsultationStatus.CLOSED) {
+      throw new BadRequestException(
+        'این ویزیت بسته شده است و دیگر قابل تغییر وضعیت نیست؛ فقط می‌توانید آن را حذف کنید.',
+      );
+    }
+
+    if (data.status === ConsultationStatus.CLOSED) {
+      if (!this.isEligibleToClose(existing)) {
+        throw new BadRequestException(
+          'بستن ویزیت فقط برای نوبت‌های لغو شده یا پس از گذشت یک روز از تاریخ نوبت امکان‌پذیر است.',
+        );
+      }
+      return this.prisma.consultationRequest.update({
+        where: { id },
+        data: {
+          status: ConsultationStatus.CLOSED,
+          handledById: staffUserId,
+        },
+        include: { attachments: true },
+      });
+    }
+
     if (existing.status === ConsultationStatus.CANCELLED) {
       throw new BadRequestException(
-        'نوبت لغو شده قابل تغییر وضعیت نیست؛ فقط می‌توانید آن را حذف کنید.',
+        'نوبت لغو شده قابل تغییر وضعیت نیست؛ فقط می‌توانید آن را ببندید.',
       );
     }
 
@@ -385,7 +432,12 @@ export class ConsultationsService {
   }
 
   async softDelete(id: string) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
+    if (existing.status !== ConsultationStatus.CLOSED) {
+      throw new BadRequestException(
+        'فقط ویزیت‌های «بسته شده» قابل حذف هستند. ابتدا ویزیت را ببندید.',
+      );
+    }
     await this.prisma.consultationRequest.update({
       where: { id },
       data: { deletedAt: new Date() },

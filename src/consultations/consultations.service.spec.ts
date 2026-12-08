@@ -66,6 +66,7 @@ describe('ConsultationsService', () => {
         confirmed: 2,
         completed: 0,
         cancelled: 0,
+        closed: 0,
       },
       online: {
         total: 4,
@@ -73,6 +74,7 @@ describe('ConsultationsService', () => {
         confirmed: 0,
         completed: 0,
         cancelled: 0,
+        closed: 0,
       },
     });
   });
