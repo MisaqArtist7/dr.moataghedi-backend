@@ -351,10 +351,22 @@ export class ConsultationsService {
         'نوبت لغو شده قابل تغییر وضعیت نیست؛ فقط می‌توانید آن را حذف کنید.',
       );
     }
+
+    const shouldClearSchedule =
+      data.status === ConsultationStatus.PENDING ||
+      data.status === ConsultationStatus.CANCELLED;
+
     return this.prisma.consultationRequest.update({
       where: { id },
       data: {
         ...data,
+        ...(shouldClearSchedule
+          ? {
+              scheduledAt: null,
+              queueNumber: null,
+              clinicMessage: null,
+            }
+          : {}),
         handledById: staffUserId,
       },
       include: { attachments: true },
