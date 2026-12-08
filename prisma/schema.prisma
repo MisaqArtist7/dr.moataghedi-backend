@@ -446,11 +446,13 @@ model SupportTicket {
   lastMessageAt DateTime        @default(now()) @map("last_message_at") @db.Timestamptz(6)
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?       @map("deleted_at") @db.Timestamptz(6)
 
   messages      TicketMessage[]
 
   @@index([userId, lastMessageAt])
   @@index([status, lastMessageAt])
+  @@index([deletedAt])
   @@map("support_tickets")
 }
 
