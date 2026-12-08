@@ -116,6 +116,50 @@ async function main() {
   console.log(
     `Assistant topics seed completed: ${created} created, ${skipped} already existed.`,
   );
+
+  const INITIAL_REVIEWS = [
+    {
+      patientName: 'سارا م.',
+      rating: 5,
+      procedureType: 'رینوپلاستی طبیعی (بینی گوشتی)',
+      postOpDuration: '۸ ماه پس از عمل',
+      wouldRecommend: true,
+      comment:
+        'بزرگ‌ترین نگرانی من طبیعی بودن فرم بینی و تنفسم بود. الان هیچ‌کس متوجه مصنوعی بودن عمل نمی‌شه و تنفسم حتی بهتر از قبل شده.',
+      status: 'APPROVED',
+      isFeatured: true,
+    },
+    {
+      patientName: 'امیرحسین ک.',
+      rating: 5,
+      procedureType: 'سپتورینوپلاستی (انحراف + زیبایی)',
+      postOpDuration: '۱ سال پس از عمل',
+      wouldRecommend: true,
+      comment:
+        'هم انحراف شدید بینی‌ام برطرف شد و هم قوز بینی خیلی طبیعی اصلاح شد. دوره نقاهت و کبودی خیلی کمتر از چیزی بود که فکر می‌کردم.',
+      status: 'APPROVED',
+      isFeatured: true,
+    },
+    {
+      patientName: 'نگار ر.',
+      rating: 5,
+      procedureType: 'جراحی بینی نیمه‌فانتزی',
+      postOpDuration: '۶ ماه پس از عمل',
+      wouldRecommend: true,
+      comment:
+        'دقت دکتر معتقدی توی جلسه مشاوره و پیگیری تیم مطب بعد از عمل فوق‌العاده بود. نتیجه دقیقاً هماهنگ با صورتم شده.',
+      status: 'APPROVED',
+      isFeatured: true,
+    },
+  ];
+
+  const existingReviewsCount = await prisma.patientReview.count();
+  if (existingReviewsCount === 0) {
+    await prisma.patientReview.createMany({ data: INITIAL_REVIEWS });
+    console.log(`Patient reviews seed completed: ${INITIAL_REVIEWS.length} created.`);
+  } else {
+    console.log(`Patient reviews already exist (${existingReviewsCount}), skipping.`);
+  }
 }
 
 try {

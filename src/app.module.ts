@@ -21,6 +21,7 @@ import { FaqsModule } from './faqs/faqs.module.js';
 import { GalleryModule } from './gallery/gallery.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { SiteSettingsModule } from './site-settings/site-settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
 import { SurgeryStepsModule } from './surgery-steps/surgery-steps.module.js';
@@ -59,6 +60,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AssistantModule,
     TicketsModule,
     NotificationsModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [
