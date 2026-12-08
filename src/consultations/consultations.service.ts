@@ -132,6 +132,10 @@ export class ConsultationsService {
       );
     }
 
+    await this.prisma.notification.deleteMany({
+      where: { consultationId: existing.id },
+    });
+
     return this.prisma.consultationRequest.update({
       where: { id: existing.id },
       data: { status: ConsultationStatus.CANCELLED },
@@ -414,6 +418,12 @@ export class ConsultationsService {
       data.status === ConsultationStatus.CONFIRMED ||
       data.status === ConsultationStatus.CANCELLED;
 
+    if (shouldClearSchedule) {
+      await this.prisma.notification.deleteMany({
+        where: { consultationId: id },
+      });
+    }
+
     return this.prisma.consultationRequest.update({
       where: { id },
       data: {
@@ -438,6 +448,9 @@ export class ConsultationsService {
         'فقط ویزیت‌های «بسته شده» قابل حذف هستند. ابتدا ویزیت را ببندید.',
       );
     }
+    await this.prisma.notification.deleteMany({
+      where: { consultationId: id },
+    });
     await this.prisma.consultationRequest.update({
       where: { id },
       data: { deletedAt: new Date() },

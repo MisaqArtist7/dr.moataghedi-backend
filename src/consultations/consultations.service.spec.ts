@@ -18,6 +18,9 @@ function createMocks() {
       update: vi.fn(),
       groupBy: vi.fn(),
     },
+    notification: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     user: {
       findFirst: vi.fn(),
     },
