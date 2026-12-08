@@ -54,6 +54,7 @@ export class TicketsService {
   async listMyTickets(userId: string, query: ListTicketsQuery) {
     const where: Prisma.SupportTicketWhereInput = {
       userId,
+      deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
     };
 
@@ -88,7 +89,7 @@ export class TicketsService {
 
   async getMyTicket(userId: string, ticketId: string) {
     const ticket = await this.prisma.supportTicket.findFirst({
-      where: { id: ticketId, userId },
+      where: { id: ticketId, userId, deletedAt: null },
       include: {
         assignedTo: { select: { id: true, fullName: true } },
         messages: {
@@ -107,7 +108,7 @@ export class TicketsService {
 
   async replyAsUser(userId: string, ticketId: string, message: string) {
     const existing = await this.prisma.supportTicket.findFirst({
-      where: { id: ticketId, userId },
+      where: { id: ticketId, userId, deletedAt: null },
     });
 
     if (!existing) {
@@ -139,7 +140,7 @@ export class TicketsService {
 
   async closeMyTicket(userId: string, ticketId: string) {
     const existing = await this.prisma.supportTicket.findFirst({
-      where: { id: ticketId, userId },
+      where: { id: ticketId, userId, deletedAt: null },
     });
 
     if (!existing) {
@@ -154,6 +155,7 @@ export class TicketsService {
 
   async listAllTickets(query: ListTicketsQuery) {
     const where: Prisma.SupportTicketWhereInput = {
+      deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.search
         ? {
@@ -203,8 +205,8 @@ export class TicketsService {
   }
 
   async getTicketForStaff(ticketId: string) {
-    const ticket = await this.prisma.supportTicket.findUnique({
-      where: { id: ticketId },
+    const ticket = await this.prisma.supportTicket.findFirst({
+      where: { id: ticketId, deletedAt: null },
       include: {
         user: { select: { id: true, fullName: true, phone: true } },
         assignedTo: { select: { id: true, fullName: true } },
@@ -223,8 +225,8 @@ export class TicketsService {
   }
 
   async replyAsStaff(staffUserId: string, ticketId: string, message: string) {
-    const existing = await this.prisma.supportTicket.findUnique({
-      where: { id: ticketId },
+    const existing = await this.prisma.supportTicket.findFirst({
+      where: { id: ticketId, deletedAt: null },
       include: { user: { select: { phone: true } } },
     });
 
@@ -266,8 +268,8 @@ export class TicketsService {
     ticketId: string,
     status: TicketStatus,
   ) {
-    const existing = await this.prisma.supportTicket.findUnique({
-      where: { id: ticketId },
+    const existing = await this.prisma.supportTicket.findFirst({
+      where: { id: ticketId, deletedAt: null },
     });
 
     if (!existing) {
@@ -281,5 +283,22 @@ export class TicketsService {
         assignedToId: staffUserId,
       },
     });
+  }
+
+  async softDeleteTicket(ticketId: string) {
+    const existing = await this.prisma.supportTicket.findFirst({
+      where: { id: ticketId, deletedAt: null },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    await this.prisma.supportTicket.update({
+      where: { id: ticketId },
+      data: { deletedAt: new Date() },
+    });
+
+    return { deleted: true };
   }
 }

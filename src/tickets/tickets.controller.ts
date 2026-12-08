@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -110,5 +111,12 @@ export class TicketsController {
     @Body({ schema: updateTicketStatusSchema }) body: UpdateTicketStatusInput,
   ) {
     return this.ticketsService.updateStatus(user.id, id, body.status);
+  }
+
+  @Roles(UserRole.SUPER_ADMIN, UserRole.SECRETARY)
+  @Delete(':id')
+  @ResponseMessage('تیکت به سطل زباله منتقل شد.')
+  softDeleteTicket(@Param('id', { schema: uuidSchema }) id: string) {
+    return this.ticketsService.softDeleteTicket(id);
   }
 }

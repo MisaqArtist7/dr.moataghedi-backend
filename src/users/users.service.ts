@@ -19,6 +19,7 @@ export class UsersService {
   async findAll(query: ListUsersQuery) {
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
+      isActive: true,
       ...(query.role ? { role: query.role } : {}),
       ...(query.search
         ? {

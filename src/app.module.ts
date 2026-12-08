@@ -26,6 +26,7 @@ import { SiteSettingsModule } from './site-settings/site-settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
 import { SurgeryStepsModule } from './surgery-steps/surgery-steps.module.js';
 import { TicketsModule } from './tickets/tickets.module.js';
+import { TrashModule } from './trash/trash.module.js';
 import { UsersModule } from './users/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -61,6 +62,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TicketsModule,
     NotificationsModule,
     ReviewsModule,
+    TrashModule,
   ],
   controllers: [AppController],
   providers: [
