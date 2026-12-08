@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { normalizeDigits } from '../common/schemas/common.schemas.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -17,6 +18,9 @@ export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(query: ListUsersQuery) {
+    const normalizedSearch = query.search
+      ? normalizeDigits(query.search)
+      : undefined;
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
       isActive: true,
@@ -24,7 +28,9 @@ export class UsersService {
       ...(query.search
         ? {
             OR: [
-              { phone: { contains: query.search } },
+              { phone: { contains: normalizedSearch } },
+              { nationalCode: { contains: normalizedSearch } },
+              { email: { contains: query.search, mode: 'insensitive' } },
               {
                 fullName: { contains: query.search, mode: 'insensitive' },
               },
@@ -122,8 +128,24 @@ export class UsersService {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
+      const target = String(error.meta?.target ?? '').toLowerCase();
+      if (target.includes('phone')) {
+        throw new ConflictException(
+          'این شماره موبایل قبلاً برای کاربر دیگری ثبت شده است.',
+        );
+      }
+      if (target.includes('national')) {
+        throw new ConflictException(
+          'این کد ملی قبلاً برای کاربر دیگری ثبت شده است.',
+        );
+      }
+      if (target.includes('email')) {
+        throw new ConflictException(
+          'این ایمیل قبلاً برای کاربر دیگری ثبت شده است.',
+        );
+      }
       throw new ConflictException(
-        'A user with the provided unique field already exists',
+        'مقدار واردشده (شماره موبایل، کد ملی یا ایمیل) قبلاً برای کاربر دیگری ثبت شده است.',
       );
     }
     throw error;

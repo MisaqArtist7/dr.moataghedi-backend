@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  iranPhoneSchema,
   normalizeDigits,
   paginationSchema,
 } from '../common/schemas/common.schemas.js';
@@ -24,7 +25,32 @@ export const updateProfileSchema = z
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export const adminUpdateUserSchema = z.object({
-  fullName: z.string().trim().min(2).max(150).optional(),
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'نام و نام خانوادگی باید حداقل ۲ حرف باشد.')
+    .max(150)
+    .optional(),
+  phone: iranPhoneSchema.optional(),
+  nationalCode: z
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .trim()
+        .transform((val) => normalizeDigits(val))
+        .refine((val) => /^\d{10}$/.test(val), {
+          message: 'کد ملی باید ۱۰ رقم باشد.',
+        }),
+    ])
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional(),
+  email: z
+    .union([z.literal(''), z.email('فرمت ایمیل معتبر نیست.').max(255)])
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional(),
   role: z.enum(UserRole).optional(),
   isActive: z.boolean().optional(),
 });
