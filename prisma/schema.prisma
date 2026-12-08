@@ -50,6 +50,8 @@ model User {
   assignedTickets       SupportTicket[]       @relation("AssignedTickets")
   sentTicketMessages    TicketMessage[]       @relation("SentTicketMessages")
   notifications         Notification[]
+  patientReviews        PatientReview[]       @relation("UserReviews")
+  moderatedReviews      PatientReview[]       @relation("ModeratedReviews")
 
   @@index([role])
   @@map("users")
@@ -496,4 +498,56 @@ model Notification {
   @@index([userId, isRead, createdAt])
   @@index([consultationId])
   @@map("notifications")
+}
+
+// ============================================================================
+// Patient Reviews & Satisfaction Surveys
+// ============================================================================
+
+enum ReviewStatus {
+  /// Waiting for clinic staff approval before appearing publicly
+  PENDING
+  /// Approved and visible on the website
+  APPROVED
+  /// Rejected / hidden from public view
+  REJECTED
+
+  @@map("review_status_enum")
+}
+
+model PatientReview {
+  id             String       @id @default(uuid()) @db.Uuid
+  /// Display name entered by the patient (e.g. "سارا م." or full name)
+  patientName    String       @map("patient_name") @db.VarChar(120)
+  /// Overall satisfaction rating from 1 to 5
+  rating         Int          @default(5)
+  /// Patient's feedback / experience text
+  comment        String       @db.Text
+  /// Optional procedure or service label (e.g. "رینوپلاستی طبیعی (بینی گوشتی)")
+  procedureType  String?      @map("procedure_type") @db.VarChar(120)
+  /// Optional post-op timeframe (e.g. "۶ ماه پس از عمل")
+  postOpDuration String?      @map("post_op_duration") @db.VarChar(80)
+  /// Whether the patient recommends Dr. Moataghedi to others
+  wouldRecommend Boolean      @default(true) @map("would_recommend")
+  /// Optional private phone number for staff verification (never returned publicly)
+  phone          String?      @db.VarChar(15)
+  status         ReviewStatus @default(PENDING)
+  /// Featured reviews are prioritized on the home page
+  isFeatured     Boolean      @default(false) @map("is_featured")
+  /// Optional official reply from the clinic / doctor
+  staffReply     String?      @map("staff_reply") @db.Text
+
+  userId         String?      @map("user_id") @db.Uuid
+  user           User?        @relation("UserReviews", fields: [userId], references: [id], onDelete: SetNull)
+
+  reviewedById   String?      @map("reviewed_by_id") @db.Uuid
+  reviewedBy     User?        @relation("ModeratedReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, isFeatured, createdAt])
+  @@index([userId])
+  @@map("patient_reviews")
 }
