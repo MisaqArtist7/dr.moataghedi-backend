@@ -301,7 +301,7 @@ export class ConsultationsService {
         queueNumber,
         clinicMessage,
         ...(data.staffNote !== undefined ? { staffNote: data.staffNote } : {}),
-        status: ConsultationStatus.CONFIRMED,
+        status: ConsultationStatus.COMPLETED,
         handledById: staffUserId,
       },
       include: {
