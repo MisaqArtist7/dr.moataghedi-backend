@@ -276,6 +276,11 @@ export class ConsultationsService {
     staffUserId: string,
   ) {
     const existing = await this.findOne(id);
+    if (existing.status === ConsultationStatus.CANCELLED) {
+      throw new BadRequestException(
+        'این نوبت لغو شده است و امکان تعیین زمان برای آن وجود ندارد.',
+      );
+    }
 
     const queueNumber =
       data.queueNumber ??
@@ -346,7 +351,12 @@ export class ConsultationsService {
     data: UpdateConsultationStaffInput,
     staffUserId: string,
   ) {
-    await this.findOne(id);
+    const existing = await this.findOne(id);
+    if (existing.status === ConsultationStatus.CANCELLED) {
+      throw new BadRequestException(
+        'نوبت لغو شده قابل تغییر وضعیت نیست؛ فقط می‌توانید آن را حذف کنید.',
+      );
+    }
     return this.prisma.consultationRequest.update({
       where: { id },
       data: {
