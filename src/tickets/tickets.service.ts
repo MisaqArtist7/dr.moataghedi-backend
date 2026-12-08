@@ -1,6 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
-import { TicketStatus, type Prisma } from '../generated/prisma/client.js';
+import {
+  NotificationType,
+  TicketStatus,
+  UserRole,
+  type Prisma,
+} from '../generated/prisma/client.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SmsService } from '../sms/sms.service.js';
 import type {
@@ -23,6 +29,7 @@ export class TicketsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly smsService: SmsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async createTicket(userId: string, data: CreateTicketInput) {
@@ -147,10 +154,39 @@ export class TicketsService {
       throw new NotFoundException('Ticket not found');
     }
 
-    return this.prisma.supportTicket.update({
+    const updated = await this.prisma.supportTicket.update({
       where: { id: ticketId },
       data: { status: TicketStatus.CLOSED },
     });
+
+    if (existing.status !== TicketStatus.CLOSED) {
+      const staffUsers = await this.prisma.user.findMany({
+        where: {
+          role: { in: [UserRole.SUPER_ADMIN, UserRole.SECRETARY] },
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+
+      await Promise.all(
+        staffUsers.map((staff) =>
+          this.notificationsService.create({
+            userId: staff.id,
+            type: NotificationType.GENERAL,
+            title: 'بسته شدن تیکت توسط مراجع',
+            body: `تیکت «${existing.subject}» (${existing.ticketCode}) توسط مراجع بسته شد.`,
+            metadata: {
+              ticketId: existing.id,
+              ticketCode: existing.ticketCode,
+              action: 'TICKET_CLOSED',
+            },
+          }),
+        ),
+      );
+    }
+
+    return updated;
   }
 
   async listAllTickets(query: ListTicketsQuery) {
@@ -276,13 +312,32 @@ export class TicketsService {
       throw new NotFoundException('Ticket not found');
     }
 
-    return this.prisma.supportTicket.update({
+    const updated = await this.prisma.supportTicket.update({
       where: { id: ticketId },
       data: {
         status,
         assignedToId: staffUserId,
       },
     });
+
+    if (
+      status === TicketStatus.CLOSED &&
+      existing.status !== TicketStatus.CLOSED
+    ) {
+      await this.notificationsService.create({
+        userId: existing.userId,
+        type: NotificationType.GENERAL,
+        title: 'تیکت شما بسته شد',
+        body: `تیکت «${existing.subject}» (${existing.ticketCode}) توسط تیم مطب بررسی و بسته شد.`,
+        metadata: {
+          ticketId: existing.id,
+          ticketCode: existing.ticketCode,
+          action: 'TICKET_CLOSED',
+        },
+      });
+    }
+
+    return updated;
   }
 
   async softDeleteTicket(ticketId: string) {
