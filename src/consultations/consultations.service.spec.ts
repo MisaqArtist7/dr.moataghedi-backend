@@ -127,7 +127,7 @@ describe('ConsultationsService', () => {
     expect(result.queueNumber).toBe(12);
   });
 
-  it('auto-assigns queueNumber scoped by consultation type and resolves user by phone for notification', async () => {
+  it('schedules an ONLINE visit without queueNumber and resolves user by phone for notification', async () => {
     const { prisma, smsService, notificationsService, service } = createMocks();
     const scheduledAt = new Date('2026-12-10T13:00:00.000Z');
 
@@ -137,9 +137,6 @@ describe('ConsultationsService', () => {
       phone: '09120001122',
       trackingCode: 'DR-654321',
       type: ConsultationType.ONLINE,
-    });
-    prisma.consultationRequest.aggregate.mockResolvedValue({
-      _max: { queueNumber: 5 },
     });
     prisma.consultationRequest.update.mockImplementation(
       async (args: { data: Record<string, unknown> }) => ({
@@ -159,15 +156,9 @@ describe('ConsultationsService', () => {
       'admin-1',
     );
 
-    expect(prisma.consultationRequest.aggregate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          type: ConsultationType.ONLINE,
-        }),
-      }),
-    );
-    expect(result.queueNumber).toBe(6);
+    expect(result.queueNumber).toBeNull();
     expect(result.clinicMessage).toContain('ویزیت آنلاین');
+    expect(result.clinicMessage).toContain('۱۲ تا ۱');
     expect(notificationsService.create).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'user-by-phone',

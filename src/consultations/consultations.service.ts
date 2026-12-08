@@ -412,11 +412,12 @@ export class ConsultationsService {
     return (aggregate._max.queueNumber ?? 0) + 1;
   }
 
-  private formatTehranDateTime(date: Date): string {
+  private formatTehranDate(date: Date): string {
     return new Intl.DateTimeFormat('fa-IR', {
       timeZone: 'Asia/Tehran',
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
     }).format(date);
   }
 }
