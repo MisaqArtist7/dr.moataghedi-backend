@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   Patch,
@@ -60,12 +59,5 @@ export class UsersController {
     @Body({ schema: adminUpdateUserSchema }) body: AdminUpdateUserInput,
   ) {
     return this.usersService.adminUpdate(id, body);
-  }
-
-  @Roles(UserRole.SUPER_ADMIN)
-  @Delete(':id')
-  @ResponseMessage('User deleted successfully')
-  remove(@Param('id', { schema: uuidSchema }) id: string) {
-    return this.usersService.softDelete(id);
   }
 }

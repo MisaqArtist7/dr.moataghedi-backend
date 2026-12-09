@@ -23,7 +23,6 @@ export class UsersService {
       : undefined;
     const where: Prisma.UserWhereInput = {
       deletedAt: null,
-      isActive: true,
       ...(query.role ? { role: query.role } : {}),
       ...(query.search
         ? {
@@ -109,18 +108,6 @@ export class UsersService {
     } catch (error) {
       this.handlePrismaError(error);
     }
-  }
-
-  async softDelete(id: string) {
-    await this.findOne(id);
-    await this.prisma.user.update({
-      where: { id },
-      data: {
-        deletedAt: new Date(),
-        isActive: false,
-      },
-    });
-    return { deleted: true };
   }
 
   private handlePrismaError(error: unknown): never {

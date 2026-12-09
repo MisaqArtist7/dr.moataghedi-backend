@@ -1,9 +1,8 @@
 import { Controller, Delete, Get, Param, Patch } from '@nestjs/common';
-import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
 import { uuidSchema } from '../common/schemas/common.schemas.js';
-import { UserRole, type User } from '../generated/prisma/client.js';
+import { UserRole } from '../generated/prisma/client.js';
 import { TrashService } from './trash.service.js';
 
 @Controller('trash')
@@ -42,22 +41,5 @@ export class TrashController {
   @ResponseMessage('نوبت ویزیت برای همیشه حذف شد.')
   permanentDeleteConsultation(@Param('id', { schema: uuidSchema }) id: string) {
     return this.trashService.permanentDeleteConsultation(id);
-  }
-
-  @Roles(UserRole.SUPER_ADMIN)
-  @Patch('users/:id/restore')
-  @ResponseMessage('کاربر با موفقیت رفع مسدودی و بازگردانی شد.')
-  restoreUser(@Param('id', { schema: uuidSchema }) id: string) {
-    return this.trashService.restoreUser(id);
-  }
-
-  @Roles(UserRole.SUPER_ADMIN)
-  @Delete('users/:id/permanent')
-  @ResponseMessage('کاربر برای همیشه حذف شد.')
-  permanentDeleteUser(
-    @Param('id', { schema: uuidSchema }) id: string,
-    @CurrentUser() user: User,
-  ) {
-    return this.trashService.permanentDeleteUser(id, user.id);
   }
 }

@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -10,7 +6,7 @@ export class TrashService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listAll() {
-    const [tickets, consultations, users] = await Promise.all([
+    const [tickets, consultations] = await Promise.all([
       this.prisma.supportTicket.findMany({
         where: { deletedAt: { not: null } },
         include: {
@@ -37,33 +33,15 @@ export class TrashService {
         },
         orderBy: { deletedAt: 'desc' },
       }),
-      this.prisma.user.findMany({
-        where: {
-          OR: [{ isActive: false }, { deletedAt: { not: null } }],
-        },
-        select: {
-          id: true,
-          phone: true,
-          fullName: true,
-          role: true,
-          isActive: true,
-          createdAt: true,
-          updatedAt: true,
-          deletedAt: true,
-        },
-        orderBy: { updatedAt: 'desc' },
-      }),
     ]);
 
     return {
       tickets,
       consultations,
-      users,
       counts: {
         tickets: tickets.length,
         consultations: consultations.length,
-        users: users.length,
-        total: tickets.length + consultations.length + users.length,
+        total: tickets.length + consultations.length,
       },
     };
   }
@@ -113,39 +91,6 @@ export class TrashService {
       throw new NotFoundException('نوبت حذف‌شده یافت نشد.');
     }
     await this.prisma.consultationRequest.delete({ where: { id } });
-    return { deleted: true };
-  }
-
-  async restoreUser(id: string) {
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        id,
-        OR: [{ isActive: false }, { deletedAt: { not: null } }],
-      },
-    });
-    if (!existing) {
-      throw new NotFoundException('کاربر مسدود یا حذف‌شده یافت نشد.');
-    }
-    return this.prisma.user.update({
-      where: { id },
-      data: { isActive: true, deletedAt: null },
-    });
-  }
-
-  async permanentDeleteUser(id: string, actorId: string) {
-    if (id === actorId) {
-      throw new BadRequestException('امکان حذف حساب کاربری خودتان وجود ندارد.');
-    }
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        id,
-        OR: [{ isActive: false }, { deletedAt: { not: null } }],
-      },
-    });
-    if (!existing) {
-      throw new NotFoundException('کاربر مسدود یا حذف‌شده یافت نشد.');
-    }
-    await this.prisma.user.delete({ where: { id } });
     return { deleted: true };
   }
 }
