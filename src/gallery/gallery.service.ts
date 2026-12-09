@@ -102,7 +102,7 @@ export class GalleryService {
         include: {
           category: { select: { id: true, name: true, slug: true } },
         },
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+        orderBy: { createdAt: 'desc' },
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),

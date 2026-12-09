@@ -69,7 +69,6 @@ describe('GalleryService', () => {
       {
         title: 'رینوپلاستی طبیعی — نمای نیم‌رخ',
         summary: 'اصلاح قوز بینی با حفظ قوس طبیعی',
-        description: 'توضیح تکمیلی برای مودال',
         categoryId: '11111111-1111-1111-1111-111111111111',
         noseType: NoseType.BONY,
         postOpDuration: '۵ ماه پس از عمل',
@@ -79,7 +78,6 @@ describe('GalleryService', () => {
         afterLabel: 'بعد',
         isFeatured: true,
         isPublished: true,
-        sortOrder: 0,
       },
       'user-1',
     );

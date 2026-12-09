@@ -28,7 +28,6 @@ export const createGalleryItemSchema = z.object({
   slug: slugSchema.max(180).optional(),
   title: z.string().trim().min(2).max(200),
   summary: z.string().trim().min(2).max(500),
-  description: z.string().trim().nullable().optional(),
   categoryId: uuidSchema,
   noseType: z.enum(NoseType).nullable().optional(),
   postOpDuration: z.string().trim().max(100).nullable().optional(),
@@ -42,7 +41,6 @@ export const createGalleryItemSchema = z.object({
   seoDescription: z.string().trim().max(320).optional(),
   isFeatured: z.boolean().default(false),
   isPublished: z.boolean().default(true),
-  sortOrder: z.coerce.number().int().default(0),
 });
 export type CreateGalleryItemInput = z.infer<typeof createGalleryItemSchema>;
 
