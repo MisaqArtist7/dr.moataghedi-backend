@@ -151,7 +151,9 @@ export class GalleryService {
       );
     }
 
-    const dir = join(process.cwd(), 'uploads', 'gallery');
+    const dir = process.env.VERCEL
+      ? join('/tmp', 'uploads', 'gallery')
+      : join(process.cwd(), 'uploads', 'gallery');
     await mkdir(dir, { recursive: true });
     const filename = `${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
     await writeFile(join(dir, filename), buffer);
