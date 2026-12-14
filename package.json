@@ -7,8 +7,8 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "postinstall": "prisma generate",
-    "build": "dotenv -e .env.production -- prisma generate && dotenv -e .env.production -- nest build",
+    "postinstall": "echo 'Skipping automatic Prisma generation'",
+    "build": "prisma generate && nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
