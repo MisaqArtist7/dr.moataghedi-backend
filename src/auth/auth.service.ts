@@ -1,20 +1,9 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import type { User } from '../generated/prisma/client.js';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { UserRole, type User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SmsService } from '../sms/sms.service.js';
-
-const OTP_COOLDOWN_SECONDS = 60;
-const MAX_OTP_ATTEMPTS = 5;
 
 export interface RequestMetadata {
   ipAddress?: string;
@@ -25,15 +14,14 @@ export interface RequestMetadata {
 export class AuthService {
   private readonly accessSecret: string;
   private readonly refreshSecret: string;
-  private readonly otpTtlMinutes: number;
   private readonly refreshTtlDays: number;
-  private readonly isTestSms: boolean;
-  private readonly isProduction: boolean;
+  private readonly adminUsername: string;
+  private readonly adminPassword: string;
+  private readonly adminPhone: string;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
-    private readonly smsService: SmsService,
     config: ConfigService,
   ) {
     this.accessSecret = config.getOrThrow<string>('JWT_ACCESS_SECRET');
@@ -41,123 +29,62 @@ export class AuthService {
       'JWT_REFRESH_SECRET',
       this.accessSecret,
     );
-    this.otpTtlMinutes = Number(config.get<string>('OTP_TTL_MINUTES', '2'));
     this.refreshTtlDays = Number(
       config.get<string>('JWT_REFRESH_TTL_DAYS', '30'),
     );
-    this.isTestSms = config.get<string>('SMS_MODE', 'test') === 'test';
-    this.isProduction = config.get<string>('NODE_ENV') === 'production';
+    this.adminUsername = config.get<string>('ADMIN_USERNAME', 'admin');
+    this.adminPassword = config.get<string>('ADMIN_PASSWORD', 'professional');
+    this.adminPhone = config.get<string>('ADMIN_PHONE', '09000000000');
   }
 
-  async requestOtp(phone: string, meta: RequestMetadata = {}) {
-    const cooldownSince = new Date(Date.now() - OTP_COOLDOWN_SECONDS * 1000);
-    const recentOtp = await this.prisma.otpCode.findFirst({
-      where: {
-        phone,
-        createdAt: { gte: cooldownSince },
-        consumedAt: null,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (recentOtp) {
-      const retryAfterSeconds = Math.ceil(
-        (recentOtp.createdAt.getTime() +
-          OTP_COOLDOWN_SECONDS * 1000 -
-          Date.now()) /
-          1000,
-      );
-      throw new HttpException(
-        `Please wait ${retryAfterSeconds} seconds before requesting another OTP`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
-    const code = String(randomInt(100000, 1000000));
-    const expiresAt = new Date(Date.now() + this.otpTtlMinutes * 60 * 1000);
-
-    await this.prisma.otpCode.create({
-      data: {
-        phone,
-        codeHash: this.hashValue(`${phone}:${code}`),
-        expiresAt,
-        ipAddress: meta.ipAddress,
-      },
-    });
-
-    await this.smsService.sendOtp(phone, code);
-
-    return {
-      phone,
-      expiresInSeconds: this.otpTtlMinutes * 60,
-      ...(this.isTestSms && !this.isProduction ? { devOtp: code } : {}),
-    };
-  }
-
-  async verifyOtp(
-    phone: string,
-    code: string,
-    fullName?: string,
+  async adminLogin(
+    username: string,
+    password: string,
     meta: RequestMetadata = {},
   ) {
-    const otpRecord = await this.prisma.otpCode.findFirst({
-      where: {
-        phone,
-        consumedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const isUsernameValid = this.safeCompare(
+      this.hashValue(username),
+      this.hashValue(this.adminUsername),
+    );
+    const isPasswordValid = this.safeCompare(
+      this.hashValue(password),
+      this.hashValue(this.adminPassword),
+    );
 
-    if (!otpRecord) {
-      throw new UnauthorizedException('Invalid or expired OTP code');
-    }
-
-    if (otpRecord.attempts >= MAX_OTP_ATTEMPTS) {
-      throw new BadRequestException(
-        'Too many invalid attempts. Please request a new OTP code',
-      );
-    }
-
-    const expectedHash = this.hashValue(`${phone}:${code}`);
-    const isValid = this.safeCompare(otpRecord.codeHash, expectedHash);
-
-    if (!isValid) {
-      await this.prisma.otpCode.update({
-        where: { id: otpRecord.id },
-        data: { attempts: { increment: 1 } },
-      });
-      throw new UnauthorizedException('Invalid or expired OTP code');
-    }
-
-    await this.prisma.otpCode.update({
-      where: { id: otpRecord.id },
-      data: { consumedAt: new Date() },
-    });
-
-    const existingUser = await this.prisma.user.findUnique({
-      where: { phone },
-    });
-
-    if (existingUser && (!existingUser.isActive || existingUser.deletedAt)) {
-      throw new ForbiddenException('Your account has been disabled');
+    if (!isUsernameValid || !isPasswordValid) {
+      throw new UnauthorizedException('نام کاربری یا رمز عبور اشتباه است.');
     }
 
     const now = new Date();
-    const user = existingUser
+    const existingAdmin = await this.prisma.user.findFirst({
+      where: {
+        role: UserRole.SUPER_ADMIN,
+        isActive: true,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const user = existingAdmin
       ? await this.prisma.user.update({
-          where: { id: existingUser.id },
-          data: {
-            isPhoneVerified: true,
-            lastLoginAt: now,
-            ...(fullName && !existingUser.fullName ? { fullName } : {}),
-          },
+          where: { id: existingAdmin.id },
+          data: { lastLoginAt: now },
         })
-      : await this.prisma.user.create({
-          data: {
-            phone,
-            fullName: fullName ?? null,
+      : await this.prisma.user.upsert({
+          where: { phone: this.adminPhone },
+          update: {
+            role: UserRole.SUPER_ADMIN,
+            isActive: true,
             isPhoneVerified: true,
+            deletedAt: null,
+            lastLoginAt: now,
+          },
+          create: {
+            phone: this.adminPhone,
+            fullName: 'مدیر سیستم',
+            role: UserRole.SUPER_ADMIN,
+            isPhoneVerified: true,
+            isActive: true,
             lastLoginAt: now,
           },
         });

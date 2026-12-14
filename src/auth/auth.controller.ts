@@ -14,12 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
 import type { User } from '../generated/prisma/client.js';
-import {
-  requestOtpSchema,
-  verifyOtpSchema,
-  type RequestOtpInput,
-  type VerifyOtpInput,
-} from './auth.schemas.js';
+import { adminLoginSchema, type AdminLoginInput } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
 import { Public } from './decorators/public.decorator.js';
@@ -47,30 +42,18 @@ export class AuthController {
   }
 
   @Public()
-  @Post('otp/request')
-  @HttpCode(HttpStatus.OK)
-  @ResponseMessage('OTP code sent successfully')
-  requestOtp(
-    @Body({ schema: requestOtpSchema }) body: RequestOtpInput,
-    @Ip() ipAddress: string,
-  ) {
-    return this.authService.requestOtp(body.phone, { ipAddress });
-  }
-
-  @Public()
-  @Post('otp/verify')
+  @Post('admin/login')
   @HttpCode(HttpStatus.OK)
   @ResponseMessage('Signed in successfully')
-  async verifyOtp(
-    @Body({ schema: verifyOtpSchema }) body: VerifyOtpInput,
+  async adminLogin(
+    @Body({ schema: adminLoginSchema }) body: AdminLoginInput,
     @Ip() ipAddress: string,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.verifyOtp(
-      body.phone,
-      body.code,
-      body.fullName,
+    const result = await this.authService.adminLogin(
+      body.username,
+      body.password,
       {
         ipAddress,
         userAgent: req.headers['user-agent'],
