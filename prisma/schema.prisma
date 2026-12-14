@@ -129,7 +129,7 @@ model GalleryItem {
   categoryId     String          @map("category_id") @db.Uuid
   category       GalleryCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
-  noseType       NoseType?       @map("nose_type")
+  noseType       String?         @map("nose_type") @db.VarChar(120)
   /// Post-op timeframe label shown on the card (e.g. "8 months post-op")
   postOpDuration String?         @map("post_op_duration") @db.VarChar(100)
 
@@ -146,7 +146,7 @@ model GalleryItem {
   seoTitle       String?         @map("seo_title") @db.VarChar(160)
   seoDescription String?         @map("seo_description") @db.VarChar(320)
 
-  isFeatured     Boolean         @default(false) @map("is_featured")
+  isFeatured     Boolean         @default(true) @map("is_featured")
   isPublished    Boolean         @default(true) @map("is_published")
   sortOrder      Int             @default(0) @map("sort_order")
 

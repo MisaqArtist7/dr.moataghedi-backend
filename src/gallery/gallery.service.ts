@@ -167,9 +167,25 @@ export class GalleryService {
   async createItem(data: CreateGalleryItemInput, createdById: string) {
     const slug = data.slug?.trim() || buildAutoSlug('case');
     const afterImageUrl = data.afterImageUrl?.trim() || null;
+    const { categoryName, categoryId, noseType, ...rest } = data;
+    const resolvedCategoryId = await this.resolveCategoryId(
+      categoryId,
+      categoryName,
+    );
+    const normalizedNoseType = noseType?.trim() || null;
+
     try {
       return await this.prisma.galleryItem.create({
-        data: { ...data, slug, afterImageUrl, createdById },
+        data: {
+          ...rest,
+          categoryId: resolvedCategoryId,
+          noseType: normalizedNoseType,
+          slug,
+          afterImageUrl,
+          isFeatured: data.isFeatured ?? true,
+          isPublished: data.isPublished ?? true,
+          createdById,
+        },
         include: {
           category: { select: { id: true, name: true, slug: true } },
         },
@@ -190,11 +206,25 @@ export class GalleryService {
       data.afterImageUrl === undefined
         ? undefined
         : data.afterImageUrl?.trim() || null;
+    const { categoryName, categoryId, noseType, ...rest } = data;
+    const resolvedCategoryId =
+      categoryName !== undefined || categoryId !== undefined
+        ? await this.resolveCategoryId(categoryId, categoryName)
+        : undefined;
+    const normalizedNoseType =
+      noseType === undefined ? undefined : noseType?.trim() || null;
+
     try {
       return await this.prisma.galleryItem.update({
         where: { id },
         data: {
-          ...data,
+          ...rest,
+          ...(resolvedCategoryId !== undefined
+            ? { categoryId: resolvedCategoryId }
+            : {}),
+          ...(normalizedNoseType !== undefined
+            ? { noseType: normalizedNoseType }
+            : {}),
           ...(normalizedAfterUrl !== undefined
             ? { afterImageUrl: normalizedAfterUrl }
             : {}),
@@ -206,6 +236,49 @@ export class GalleryService {
     } catch (error) {
       this.handlePrismaError(error, 'Gallery item slug already exists');
     }
+  }
+
+  private async resolveCategoryId(
+    categoryId?: string,
+    categoryName?: string,
+  ): Promise<string> {
+    const trimmedName = categoryName?.trim();
+    if (trimmedName) {
+      const existing = await this.prisma.galleryCategory.findFirst({
+        where: { name: trimmedName },
+      });
+      if (existing) {
+        return existing.id;
+      }
+      const created = await this.prisma.galleryCategory.create({
+        data: {
+          name: trimmedName,
+          slug: buildAutoSlug('cat'),
+          isActive: true,
+        },
+      });
+      return created.id;
+    }
+
+    if (categoryId) {
+      return categoryId;
+    }
+
+    const fallback = await this.prisma.galleryCategory.findFirst({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+    if (fallback) {
+      return fallback.id;
+    }
+    const createdFallback = await this.prisma.galleryCategory.create({
+      data: {
+        name: 'نمونه کار',
+        slug: buildAutoSlug('cat'),
+        isActive: true,
+      },
+    });
+    return createdFallback.id;
   }
 
   async softDeleteItem(id: string) {
