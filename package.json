@@ -8,8 +8,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "prisma generate",
-    "build": "prisma generate && nest build",
-    "build:server": "bash -c 'set -a && source .env.production && set +a && pnpm build'",
+    "build": "dotenv -e .env.production -- prisma generate && dotenv -e .env.production -- nest build",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
