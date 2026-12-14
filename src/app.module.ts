@@ -16,7 +16,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor.js';
-import { ConsultationsModule } from './consultations/consultations.module.js';
+// import { ConsultationsModule } from './consultations/consultations.module.js';
 import { FaqsModule } from './faqs/faqs.module.js';
 import { GalleryModule } from './gallery/gallery.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -25,7 +25,7 @@ import { ReviewsModule } from './reviews/reviews.module.js';
 import { SiteSettingsModule } from './site-settings/site-settings.module.js';
 import { SmsModule } from './sms/sms.module.js';
 import { SurgeryStepsModule } from './surgery-steps/surgery-steps.module.js';
-import { TicketsModule } from './tickets/tickets.module.js';
+// import { TicketsModule } from './tickets/tickets.module.js';
 import { TrashModule } from './trash/trash.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -53,13 +53,13 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     UsersModule,
     GalleryModule,
-    ConsultationsModule,
+    // ConsultationsModule,
     FaqsModule,
     SurgeryStepsModule,
     ArticlesModule,
     SiteSettingsModule,
     AssistantModule,
-    TicketsModule,
+    // TicketsModule,
     NotificationsModule,
     ReviewsModule,
     TrashModule,
