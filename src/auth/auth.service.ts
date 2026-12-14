@@ -32,9 +32,8 @@ export class AuthService {
     this.refreshTtlDays = Number(
       config.get<string>('JWT_REFRESH_TTL_DAYS', '30'),
     );
-    this.adminUsername = config.get<string>('ADMIN_USERNAME', 'admin');
-    this.adminPassword = config.get<string>('ADMIN_PASSWORD', 'professional');
-    this.adminPhone = config.get<string>('ADMIN_PHONE', '09000000000');
+    this.adminUsername = config.get<string>('ADMIN_USERNAME', 'motaghedi');
+    this.adminPassword = config.get<string>('ADMIN_PASSWORD', 'bBHbeRp6s_,f');
   }
 
   async adminLogin(
