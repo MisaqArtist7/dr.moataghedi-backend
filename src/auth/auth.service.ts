@@ -34,6 +34,7 @@ export class AuthService {
     );
     this.adminUsername = config.get<string>('ADMIN_USERNAME', 'motaghedi');
     this.adminPassword = config.get<string>('ADMIN_PASSWORD', 'bBHbeRp6s_,f');
+    this.adminPhone = config.get<string>('ADMIN_PHONE', '09124544150');
   }
 
   async adminLogin(
